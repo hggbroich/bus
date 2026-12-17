@@ -1,0 +1,272 @@
+<?php
+
+namespace App\Tests\Functional\Admin;
+
+use App\Entity\ApiAccessToken;
+use App\Entity\Order;
+use App\Entity\User;
+use App\Import\Cities\OpenPlzApiClient;
+use App\Settings\AppSettings;
+use App\Settings\ExportSettings;
+use App\Settings\ImportSettings;
+use App\Settings\OrderSettings;
+use App\Settings\ProfileSettings;
+use App\Tests\Functional\FunctionalTestCase;
+use GuzzleHttp\Client;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Psr7\Response;
+use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+class AdminPagesTest extends FunctionalTestCase {
+
+    protected function setUp(): void {
+        parent::setUp();
+        $this->login('admin@example.com');
+    }
+
+    /**
+     * @return iterable<string, string[]>
+     */
+    public static function pages(): iterable {
+        $pages = [ '/admin' ];
+
+        foreach([ 'city', 'street', 'country', 'ticket', 'fare-level', 'payment-interval', 'stop', 'school', 'student', 'order', 'api-access-token' ] as $entity) {
+            $pages[] = sprintf('/admin/%s', $entity);
+        }
+
+        foreach([ 'country', 'ticket', 'fare-level', 'payment-interval', 'api-access-token' ] as $entity) {
+            $pages[] = sprintf('/admin/%s/new', $entity);
+        }
+
+        array_push($pages, '/admin/order/create', '/admin/order/export', '/admin/order/export/siblings', '/admin/order/export/bezreg', '/admin/order/continue');
+        array_push($pages, '/admin/student/import', '/admin/student/import/buscompany', '/admin/student/import/studentdata');
+        array_push($pages, '/admin/settings/app', '/admin/settings/orders', '/admin/settings/profile', '/admin/settings/export');
+        array_push($pages, '/admin/logs', '/admin/messenger', '/admin/messenger/history');
+
+        foreach($pages as $page) {
+            yield $page => [ $page ];
+        }
+    }
+
+    #[DataProvider('pages')]
+    public function testPageIsShown(string $page): void {
+        $this->client->request('GET', $page);
+        self::assertResponseIsSuccessful();
+    }
+
+    public function testParentsHaveNoAccess(): void {
+        $this->login('eltern@example.com');
+        $this->client->request('GET', '/admin/order');
+        self::assertResponseStatusCodeSame(403);
+    }
+
+    public function testOrderList(): void {
+        $this->createOrder();
+
+        $this->client->request('GET', '/admin/order');
+        self::assertSelectorTextContains('table.datagrid tbody', 'Mustermann');
+
+        $this->client->request('GET', '/admin/order?filters%5BisIncorrect%5D=1');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextNotContains('table.datagrid tbody', 'Mustermann');
+    }
+
+    public function testOrderDetails(): void {
+        $id = $this->createOrder()->getId();
+
+        $this->client->request('GET', sprintf('/admin/order/%d', $id));
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('body', self::IBAN_PREVIEW);
+        self::assertSelectorTextContains('body', 'Lena');
+    }
+
+    public function testEditOrder(): void {
+        $id = $this->createOrder()->getId();
+        $encryptedIban = $this->fetchOrderRow($id)['encrypted_iban'];
+
+        $crawler = $this->client->request('GET', sprintf('/admin/order/%d/edit', $id));
+        self::assertResponseIsSuccessful();
+
+        $this->client->submit($crawler->filter('form[name="Order"]')->form([
+            'Order[depositorFirstname]' => 'Erwin',
+            'Order[busCompanyCustomerId]' => 'K-4711',
+            'Order[siblings][0][firstname]' => 'Lena Marie'
+        ]));
+        self::assertResponseRedirects();
+
+        $order = $this->em()->find(Order::class, $id);
+        $this->assertSame('Erwin', $order->getDepositorFirstname());
+        $this->assertSame('K-4711', $order->getBusCompanyCustomerId());
+        $this->assertSame('Lena Marie', $order->getSiblings()->first()->getFirstname());
+        $this->assertSame($encryptedIban, $order->getEncryptedIban());
+        $this->assertSame('admin@example.com', $order->getUpdatedBy());
+    }
+
+    public function testCreateOrder(): void {
+        $crawler = $this->client->request('GET', '/admin/order/create');
+        $this->client->submit($crawler->filter('form[name="choose_student_for_order"]')->form([
+            'choose_student_for_order[student]' => (string)$this->findStudent('90002')->getId()
+        ]));
+        self::assertResponseRedirects();
+
+        $crawler = $this->client->followRedirect();
+        self::assertResponseIsSuccessful();
+
+        $form = $crawler->filter('form[name="Order"]')->form([
+            'Order[depositorFirstname]' => 'Erika',
+            'Order[depositorLastname]' => 'Mustermann',
+            'Order[depositorBirthday]' => '1980-01-01',
+            'Order[depositorStreet]' => 'Lindenweg',
+            'Order[depositorHouseNumber]' => '4',
+            'Order[depositorPlz]' => '52146',
+            'Order[depositorCity]' => 'Würselen',
+            'Order[depositorPhoneNumber]' => '+4924051234567',
+            'Order[depositorEmail]' => 'erika@example.com',
+            'Order[iban]' => self::IBAN
+        ]);
+        $this->assertSame('Lena', $form['Order[firstname]']->getValue());
+        $this->client->submit($form);
+        self::assertResponseRedirects();
+
+        $order = $this->em()->getRepository(Order::class)->findOneBy([ 'firstname' => 'Lena' ]);
+        $this->assertSame('90002', $order->getStudent()->getExternalId());
+        $this->assertSame(self::IBAN, $this->decrypt($order->getEncryptedIban()));
+    }
+
+    public function testStudentDetails(): void {
+        $this->client->request('GET', sprintf('/admin/student/%d', $this->findStudent('90001')->getId()));
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('body', 'Würselen Markt');
+    }
+
+    public function testEditStudent(): void {
+        $crawler = $this->client->request('GET', sprintf('/admin/student/%d/edit', $this->findStudent('90001')->getId()));
+        self::assertResponseIsSuccessful();
+
+        $this->client->submit($crawler->filter('form[name="Student"]')->form([
+            'Student[busCompanyCustomerId]' => 'K-4711',
+            'Student[distanceToSchool]' => '3,4',
+            'Student[confirmedDistanceToPublicSchool]' => '7,25'
+        ]));
+        self::assertResponseRedirects();
+
+        $student = $this->findStudent('90001');
+        $this->assertSame('K-4711', $student->getBusCompanyCustomerId());
+        $this->assertSame(3.4, $student->getDistanceToSchool());
+        $this->assertSame(5.1, $student->getConfirmedDistanceToSchool());
+        $this->assertSame(7.25, $student->getConfirmedDistanceToPublicSchool());
+    }
+
+    public function testSchoolAutocompletion(): void {
+        $crawler = $this->client->request('GET', sprintf('/admin/student/%d/edit', $this->findStudent('90001')->getId()));
+
+        $this->client->request('GET', $crawler->filter('select[name="Student[publicSchool][autocomplete]"]')->attr('data-ea-autocomplete-endpoint-url') . '&query=Alsdorf');
+        self::assertResponseIsSuccessful();
+        $this->assertStringContainsString('990002', $this->client->getResponse()->getContent());
+        $this->assertStringNotContainsString('990001', $this->client->getResponse()->getContent());
+    }
+
+    public function testCreateApiAccessToken(): void {
+        $user = $this->em()->getRepository(User::class)->findOneBy([ 'username' => 'api@example.com' ]);
+
+        $crawler = $this->client->request('GET', '/admin/api-access-token/new');
+        $this->client->submit($crawler->filter('form[name="ApiAccessToken"]')->form([
+            'ApiAccessToken[user]' => (string)$user->getId(),
+            'ApiAccessToken[description]' => 'Neues Token'
+        ]));
+        self::assertResponseRedirects();
+
+        $token = $this->em()->getRepository(ApiAccessToken::class)->findOneBy([ 'description' => 'Neues Token' ]);
+        $this->assertNotEmpty($token->getAccessToken());
+
+        $this->client->request('GET', '/api/students', server: [ 'HTTP_AUTHORIZATION' => sprintf('Bearer %s', $token->getAccessToken()) ]);
+        self::assertResponseIsSuccessful();
+    }
+
+    public function testSaveAppSettings(): void {
+        $this->submitSettings('app', [ 'form[schoolName]' => 'Testgymnasium', 'form[toSchoolName]' => 'zum Testgymnasium' ]);
+
+        $settings = $this->getSettings(AppSettings::class);
+        $this->assertSame('Testgymnasium', $settings->schoolName);
+        $this->assertSame('zum Testgymnasium', $settings->toSchoolName);
+    }
+
+    public function testSaveOrderSettings(): void {
+        $this->submitSettings('orders', [
+            'form[windowStart]' => '2026-05-01',
+            'form[windowEnd]' => '2026-06-30',
+            'form[minimumDistanceSekI]' => '3,5'
+        ]);
+
+        $settings = $this->getSettings(OrderSettings::class);
+        $this->assertSame('2026-05-01', $settings->windowStart->format('Y-m-d'));
+        $this->assertSame('2026-06-30', $settings->windowEnd->format('Y-m-d'));
+        $this->assertSame(3.5, $settings->minimumDistanceSekI);
+        $this->assertSame([ '2' ], $settings->requiredStatusForOrder);
+        $this->assertSame([ 'Die Angaben sind **richtig**.' ], $settings->confirmations);
+        $this->assertSame(990001, $settings->school->getSchoolNumber());
+    }
+
+    public function testSaveProfileSettings(): void {
+        $this->submitSettings('profile', [ 'form[lockStopIfDistanceIsConfirmed]' => true ]);
+
+        $settings = $this->getSettings(ProfileSettings::class);
+        $this->assertTrue($settings->lockStopIfDistanceIsConfirmed);
+        $this->assertFalse($settings->lockDistanceToSchoolIfConfirmed);
+    }
+
+    public function testSaveExportSettings(): void {
+        $this->submitSettings('export', [ 'form[studentIdPrefix]' => 'WUE-' ], [
+            'additionalColumns' => [ [ 'key' => 'Mandant', 'value' => '12', 'type' => 'integer' ] ]
+        ]);
+
+        $settings = $this->getSettings(ExportSettings::class);
+        $this->assertSame('WUE-', $settings->studentIdPrefix);
+        $this->assertSame([ 'Mandant: 12 (integer)' ], array_map(strval(...), $settings->additionalColumns));
+    }
+
+    /**
+     * The choices of this form are requested from an external service, which must not be necessary to run the tests.
+     */
+    public function testSaveImportSettings(): void {
+        $federalStates = '[{"key":"05","name":"Nordrhein-Westfalen"}]';
+        $responses = new MockHandler(array_fill(0, 4, new Response(200, [ 'Content-Type' => 'application/json' ], $federalStates)));
+        $this->client->disableReboot();
+        self::getContainer()->set(OpenPlzApiClient::class, new OpenPlzApiClient(client: new Client([ 'handler' => HandlerStack::create($responses) ])));
+
+        $this->submitSettings('import', [ 'form[importPlzStart]' => '52000', 'form[federalState]' => '05' ], [
+            'replacements' => [ [ 'key' => 'Str.', 'value' => 'Straße' ] ]
+        ]);
+
+        $settings = $this->getSettings(ImportSettings::class);
+        $this->assertSame(52000, $settings->importPlzStart);
+        $this->assertSame('05', $settings->federalState);
+        $this->assertSame([ 'Str.: Straße (string)' ], array_map(strval(...), $settings->replacements));
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     * @param array<string, mixed> $collections Values of collections, the fields of which are added by JavaScript
+     */
+    private function submitSettings(string $page, array $values, array $collections = [ ]): void {
+        $crawler = $this->client->request('GET', sprintf('/admin/settings/%s', $page));
+        self::assertResponseIsSuccessful();
+
+        $form = $crawler->filter('form[name="form"]')->form($values);
+        $this->client->request('POST', $form->getUri(), array_merge_recursive($form->getPhpValues(), [ 'form' => $collections ]));
+        self::assertResponseRedirects();
+    }
+
+    /**
+     * @template T of object
+     * @param class-string<T> $class
+     * @return T
+     */
+    private function getSettings(string $class): object {
+        self::ensureKernelShutdown();
+        self::bootKernel();
+        return self::getContainer()->get(SettingsManagerInterface::class)->get($class);
+    }
+}
