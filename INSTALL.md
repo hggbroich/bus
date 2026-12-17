@@ -27,3 +27,17 @@ $ php bin/console doctrine:migrations:migrate --no-interaction
 ```
 
 Nun im SSO den entsprechenden Benutzern die Rechte zuweisen.
+
+
+## Tests
+
+Die Tests benötigen eine eigene Datenbank. An den Namen aus `DATABASE_URL` wird automatisch `_test` angehängt. Die Zugangsdaten
+gehören in die Datei `.env.test.local`, da `.env.local` bei Tests nicht berücksichtigt wird.
+
+**Wichtig:** Vor jedem Test werden alle Daten in der Testdatenbank gelöscht.
+
+```bash
+$ php bin/console doctrine:database:create --env=test --if-not-exists
+$ php bin/console doctrine:migrations:migrate --env=test --no-interaction
+$ php vendor/bin/phpunit
+```
