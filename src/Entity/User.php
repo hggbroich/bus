@@ -113,8 +113,6 @@ class User implements UserInterface {
         return $this->roles;
     }
 
-    public function eraseCredentials(): void { }
-
     public function getUserIdentifier(): string {
         return $this->username;
     }
