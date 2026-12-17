@@ -22,10 +22,10 @@ class CheckOrdersTest extends FunctionalTestCase {
         $orderSettings->checkWindowEnd = new DateTime('+1 day');
         $settingsManager->save();
 
-        $this->runCommand('app:orders:check');
+        $this->runConsoleCommand('app:orders:check');
         $this->assertSame(1, $this->em()->getConnection()->fetchOne('SELECT COUNT(*) FROM messenger_messages'));
 
-        $this->runCommand('messenger:consume', [ 'receivers' => [ 'async' ], '--limit' => 1, '--time-limit' => 10 ]);
+        $this->runConsoleCommand('messenger:consume', [ 'receivers' => [ 'async' ], '--limit' => 1, '--time-limit' => 10 ]);
         $this->assertSame(0, $this->em()->getConnection()->fetchOne('SELECT COUNT(*) FROM messenger_messages'));
         $this->assertSame(1, $this->em()->getRepository(ProcessedMessage::class)->count());
 
@@ -39,7 +39,7 @@ class CheckOrdersTest extends FunctionalTestCase {
     /**
      * @param array<string, mixed> $input
      */
-    private function runCommand(string $name, array $input = [ ]): void {
+    private function runConsoleCommand(string $name, array $input = [ ]): void {
         $tester = new CommandTester(new Application(self::$kernel)->find($name));
         $tester->execute($input);
         $tester->assertCommandIsSuccessful();
