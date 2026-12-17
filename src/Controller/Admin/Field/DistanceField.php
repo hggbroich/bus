@@ -6,6 +6,7 @@ use App\Form\DistanceGoogleMapsType;
 use EasyCorp\Bundle\EasyAdminBundle\Contracts\Field\FieldInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Field\FieldTrait;
 use Symfony\Component\Form\Extension\Core\Type\NumberType;
+use Symfony\Contracts\Translation\TranslatableInterface;
 
 class DistanceField implements FieldInterface {
 
@@ -14,7 +15,7 @@ class DistanceField implements FieldInterface {
     public const OPTION_BUTTON_STOP_FIELD = 'stop';
     public const OPTION_BUTTON_PUBLIC_SCHOOL_FIELD = 'publicSchool';
 
-    public static function new(string $propertyName, ?string $label = null): self {
+    public static function new(string $propertyName, TranslatableInterface|string|bool|null $label = null): self {
         return (new self())
             ->setProperty($propertyName)
             ->setLabel($label)
