@@ -15,7 +15,7 @@
         "doctrine/doctrine-migrations-bundle": "^4.0.1",
         "doctrine/orm": "^3.8.0",
         "dragonmantank/cron-expression": "^3.6",
-        "easycorp/easyadmin-bundle": "^4.29.18",
+        "easycorp/easyadmin-bundle": "^5.11.2",
         "eightpoints/guzzle-bundle": "^8.9",
         "jbtronics/settings-bundle": ">=3.3.1",
         "knplabs/knp-menu-bundle": "^3.7",
