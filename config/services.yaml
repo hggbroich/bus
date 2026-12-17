@@ -123,3 +123,8 @@ services:
     App\Import\Cities\OpenPlzApiClient:
         arguments:
             $client: '@eight_points_guzzle.client.openplzapi'
+
+
+when@test:
+    parameters:
+        order_csv_cache_directory: '%kernel.cache_dir%'
