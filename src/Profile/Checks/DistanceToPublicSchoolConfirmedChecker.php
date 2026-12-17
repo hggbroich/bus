@@ -5,6 +5,7 @@ namespace App\Profile\Checks;
 use App\Entity\Student;
 use App\Profile\ProfileCheckerInterface;
 use App\Profile\Violation;
+use Override;
 
 readonly class DistanceToPublicSchoolConfirmedChecker implements ProfileCheckerInterface {
 
