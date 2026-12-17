@@ -21,9 +21,9 @@
         "knplabs/knp-menu-bundle": "^3.7",
         "league/commonmark": "^2.10.14",
         "league/csv": "^9.31.1",
-        "lightsaml2/lightsaml": ">=3.1.0",
         "lightsaml2/sp-bundle": "^5.0",
         "lightsaml2/symfony-bridge": "^6.0",
+        "litesaml/lightsaml": "^4.8.2",
         "odolbeau/phone-number-bundle": "^4.2.5",
         "openpotato/openplzapi-client": "^0.2.3",
         "phpdocumentor/reflection-docblock": "^5.6.7",
@@ -86,6 +86,7 @@
         }
     },
     "replace": {
+        "lightsaml2/lightsaml": "*",
         "symfony/polyfill-ctype": "*",
         "symfony/polyfill-iconv": "*",
         "symfony/polyfill-php72": "*",

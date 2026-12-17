@@ -96,6 +96,11 @@ class SamlLoginTest extends FunctionalTestCase {
         $this->assertLoginWasRejected();
     }
 
+    public function testResponseForAnotherServiceIsRejected(): void {
+        $this->sendResponse($this->createEncryptedResponse($this->requestLogin(), 'idp', audience: 'https://other.example.com/'));
+        $this->assertLoginWasRejected();
+    }
+
     private function assertLoginWasRejected(): void {
         $this->assertFalse($this->client->getResponse()->isRedirect('http://localhost/orders'));
         $this->assertNull($this->findUser());
@@ -125,8 +130,8 @@ class SamlLoginTest extends FunctionalTestCase {
         $this->client->request('POST', '/saml/login_check', [ 'SAMLResponse' => base64_encode($xml) ]);
     }
 
-    private function createEncryptedResponse(string $requestId, string $signer, string $algorithm = XMLSecurityKey::RSA_SHA1): string {
-        $assertion = $this->createAssertion($requestId);
+    private function createEncryptedResponse(string $requestId, string $signer, string $algorithm = XMLSecurityKey::RSA_SHA1, string|null $audience = null): string {
+        $assertion = $this->createAssertion($requestId, $audience);
         $assertion->setSignature($this->createSignature($signer, $algorithm));
 
         $encryptedAssertion = new EncryptedAssertionWriter(XMLSecurityKey::AES128_CBC, XMLSecurityKey::RSA_OAEP_MGF1P);
@@ -166,7 +171,7 @@ class SamlLoginTest extends FunctionalTestCase {
         return $response;
     }
 
-    private function createAssertion(string $requestId): Assertion {
+    private function createAssertion(string $requestId, string|null $audience = null): Assertion {
         $attributes = new AttributeStatement();
 
         foreach([
@@ -204,7 +209,7 @@ class SamlLoginTest extends FunctionalTestCase {
                 new Conditions()
                     ->setNotBefore(new DateTime('-1 minute'))
                     ->setNotOnOrAfter(new DateTime('+1 minute'))
-                    ->addItem(new AudienceRestriction([ $_ENV['SAML_ENTITY_ID'] ]))
+                    ->addItem(new AudienceRestriction([ $audience ?? $_ENV['SAML_ENTITY_ID'] ]))
             )
             ->addItem($attributes)
             ->addItem(
