@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "804910ab04e9981c80f656966f7dcc91",
+    "content-hash": "4d22af9df8f1b71c284b90298855a2d5",
     "packages": [
         {
             "name": "brick/math",
@@ -11370,16 +11370,16 @@
         },
         {
             "name": "zenstruck/collection",
-            "version": "v0.5.0",
+            "version": "v0.10.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/zenstruck/collection.git",
-                "reference": "fc126936e76d24ba6c5ad49df6b1e7eefe9cb62c"
+                "reference": "32f1f52c2fd4a309d60e99efb4b5dbc036745f0e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/zenstruck/collection/zipball/fc126936e76d24ba6c5ad49df6b1e7eefe9cb62c",
-                "reference": "fc126936e76d24ba6c5ad49df6b1e7eefe9cb62c",
+                "url": "https://api.github.com/repos/zenstruck/collection/zipball/32f1f52c2fd4a309d60e99efb4b5dbc036745f0e",
+                "reference": "32f1f52c2fd4a309d60e99efb4b5dbc036745f0e",
                 "shasum": ""
             },
             "require": {
@@ -11387,25 +11387,29 @@
             },
             "require-dev": {
                 "composer-runtime-api": "^2.0",
-                "doctrine/collections": "^2.1",
-                "doctrine/dbal": "^3.0|^4.0",
-                "doctrine/doctrine-bundle": "^2.7",
-                "doctrine/orm": "^2.15|^3.0",
+                "doctrine/collections": "^2.1|^3.1",
+                "doctrine/dbal": ">=3.0",
+                "doctrine/doctrine-bundle": "^2.7|^3.0",
+                "doctrine/orm": "^2.20.7|^3.5.3",
                 "pagerfanta/pagerfanta": "^1.0|^2.0|^3.0|^4.0",
-                "phpstan/phpstan": "^1.4",
+                "phpstan/phpstan": "^2.1.17",
                 "phpunit/phpunit": "^9.6.21",
-                "symfony/expression-language": "^6.4|^7.0",
-                "symfony/framework-bundle": "^6.4|^7.0",
-                "symfony/phpunit-bridge": "^6.3|^7.0",
-                "symfony/var-dumper": "^6.4|^7.0",
-                "zenstruck/foundry": "^1.38.3",
+                "symfony/expression-language": "^6.4|^7.0|^8.0",
+                "symfony/framework-bundle": "^6.4|^7.0|^8.0",
+                "symfony/phpunit-bridge": "^6.3|^7.0|^8.0",
+                "symfony/twig-bundle": "^6.4|^7.0|^8.0",
+                "symfony/var-dumper": "^6.4|^7.0|^8.0",
+                "twig/twig": "^3.13",
+                "zenstruck/foundry": "^2.0",
                 "zenstruck/uri": "^2.3"
             },
             "suggest": {
-                "doctrine/collections": "To use CollectionDecorator.",
-                "doctrine/dbal": "To use DBAL implementation (>=3.0).",
-                "doctrine/orm": "To use ORM implementation and batch utilities (>=2.15).",
-                "pagerfanta/pagerfanta": "To use CollectionAdapter."
+                "doctrine/collections": "To use DoctrineBridgeCollection.",
+                "doctrine/doctrine-bundle": "To use the Symfony integration.",
+                "doctrine/orm": "To use the ORM repositories/results and batch utilities (>=2.20.7).",
+                "pagerfanta/pagerfanta": "To use PagerfantaAdapter.",
+                "symfony/expression-language": "To use the #[ForObject]/#[ForDefinition] autowiring attributes.",
+                "zenstruck/uri": "To use UriInput with grids."
             },
             "type": "library",
             "autoload": {
@@ -11428,71 +11432,79 @@
                     "email": "kevinbond@gmail.com"
                 }
             ],
-            "description": "Helpers for iterating/paginating/filtering collections (with Doctrine ORM/DBAL implementations and batch processing utilities).",
+            "description": "Iterate, filter and paginate anything - arrays, generators or Doctrine ORM queries - without loading it all into memory.",
             "homepage": "https://github.com/zenstruck/collection",
             "keywords": [
                 "batch",
                 "collection",
-                "dbal",
                 "doctrine",
                 "iterate",
+                "lazy",
                 "orm",
                 "pager",
                 "paginate"
             ],
             "support": {
                 "issues": "https://github.com/zenstruck/collection/issues",
-                "source": "https://github.com/zenstruck/collection/tree/v0.5.0"
+                "source": "https://github.com/zenstruck/collection/tree/v0.10.1"
             },
             "funding": [
                 {
                     "url": "https://github.com/kbond",
                     "type": "github"
+                },
+                {
+                    "url": "https://github.com/nikophil",
+                    "type": "github"
                 }
             ],
-            "time": "2024-11-23T20:48:41+00:00",
-            "published-time": "2024-11-23T20:49:36+00:00"
+            "time": "2026-11-09T22:56:30+00:00",
+            "published-time": "2026-11-26T11:40:44+00:00"
         },
         {
             "name": "zenstruck/messenger-monitor-bundle",
-            "version": "v0.5.4",
+            "version": "v0.9.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/zenstruck/messenger-monitor-bundle.git",
-                "reference": "d002de60926efcb0ea0d8d041f1e98dc9141f4bc"
+                "reference": "241478d346b60a939b830475938e03b6f95ba894"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/zenstruck/messenger-monitor-bundle/zipball/d002de60926efcb0ea0d8d041f1e98dc9141f4bc",
-                "reference": "d002de60926efcb0ea0d8d041f1e98dc9141f4bc",
+                "url": "https://api.github.com/repos/zenstruck/messenger-monitor-bundle/zipball/241478d346b60a939b830475938e03b6f95ba894",
+                "reference": "241478d346b60a939b830475938e03b6f95ba894",
                 "shasum": ""
             },
             "require": {
                 "php": ">=8.1",
-                "symfony/framework-bundle": "^6.4.1|^7.0",
-                "symfony/messenger": "^6.4|^7.0",
+                "symfony/asset": "^6.4|^7.0|^8.0",
+                "symfony/framework-bundle": "^6.4.1|^7.0|^8.0",
+                "symfony/messenger": "^6.4|^7.0|^8.0",
+                "symfony/property-access": "^6.4|^7.0|^8.0",
+                "symfony/serializer": "^6.4|^7.0|^8.0",
                 "zenstruck/bytes": "^1.0",
-                "zenstruck/collection": "^0.5"
+                "zenstruck/collection": "^0.10"
             },
             "require-dev": {
-                "doctrine/doctrine-bundle": "^2.10",
+                "amphp/parallel": "^2.3",
+                "doctrine/doctrine-bundle": "^2.10|^3.0",
                 "doctrine/orm": "^2.15|^3.1",
                 "knplabs/knp-time-bundle": "^1.20|^2.0",
                 "lorisleiva/cron-translator": "^0.4.3",
-                "matthiasnoback/symfony-dependency-injection-test": "^4.3|^5.0",
-                "phpstan/phpstan": "^1.4",
-                "phpunit/phpunit": "^9.6.0",
-                "symfony/config": "^6.4|^7.0",
-                "symfony/console": "^6.4|^7.0",
+                "matthiasnoback/symfony-dependency-injection-test": "^4.3|^5.0|^6.0",
+                "phpstan/phpstan": "^2.0",
+                "phpunit/phpunit": "^9.6.0|^10.0",
+                "symfony/config": "^6.4|^7.0|^8.0",
+                "symfony/console": "^6.4|^7.0|^8.0",
                 "symfony/http-client-contracts": "^3.3",
-                "symfony/mailer": "^6.4|^7.0",
-                "symfony/phpunit-bridge": "^6.1|^7.0",
-                "symfony/process": "^6.4|^7.0",
-                "symfony/scheduler": "^6.4|^7.0",
-                "symfony/security-bundle": "^6.4|^7.0",
-                "symfony/serializer": "^6.4|^7.0",
-                "symfony/var-dumper": "^6.4|^7.0",
-                "zenstruck/console-test": "^1.5",
+                "symfony/mailer": "^6.4|^7.0|^8.0",
+                "symfony/phpunit-bridge": "^6.1|^7.0|^8.0",
+                "symfony/process": "^6.4|^7.0|^8.0",
+                "symfony/scheduler": "^6.4|^7.0|^8.0",
+                "symfony/security-bundle": "^6.4|^7.0|^8.0",
+                "symfony/twig-bundle": "^6.4|^7.0|^8.0",
+                "symfony/var-dumper": "^6.4|^7.0|^8.0",
+                "zenstruck/console-test": "^1.6.1",
                 "zenstruck/foundry": "^2.2",
                 "zenstruck/messenger-test": "^1.11"
             },
@@ -11522,16 +11534,20 @@
             "homepage": "https://github.com/zenstruck/messenger-monitor-bundle",
             "support": {
                 "issues": "https://github.com/zenstruck/messenger-monitor-bundle/issues",
-                "source": "https://github.com/zenstruck/messenger-monitor-bundle/tree/v0.5.4"
+                "source": "https://github.com/zenstruck/messenger-monitor-bundle/tree/v0.9.0"
             },
             "funding": [
                 {
                     "url": "https://github.com/kbond",
                     "type": "github"
+                },
+                {
+                    "url": "https://github.com/nikophil",
+                    "type": "github"
                 }
             ],
-            "time": "2025-05-29T21:02:18+00:00",
-            "published-time": "2025-05-29T21:06:57+00:00"
+            "time": "2026-12-15T15:28:36+00:00",
+            "published-time": "2026-12-15T15:29:05+00:00"
         }
     ],
     "packages-dev": [
