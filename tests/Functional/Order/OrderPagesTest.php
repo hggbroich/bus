@@ -1,0 +1,133 @@
+<?php
+
+namespace App\Tests\Functional\Order;
+
+use App\Entity\Country;
+use App\Entity\Order;
+use App\Tests\Functional\FunctionalTestCase;
+
+class OrderPagesTest extends FunctionalTestCase {
+
+    public function testList(): void {
+        $this->createOrder();
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', '/orders');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('body', 'Mustermann');
+        self::assertSelectorTextContains('body', '1. Kind');
+    }
+
+    public function testPlaceOrder(): void {
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));
+        self::assertResponseIsSuccessful();
+
+        $form = $crawler->filter('form[name="order"]')->form();
+        $this->assertSame('Lena', $form['order[siblings][0][firstname]']->getValue());
+
+        $form['order[depositorFirstname]'] = 'Erika';
+        $form['order[depositorLastname]'] = 'Mustermann';
+        $form['order[depositorBirthday]'] = '1980-01-01';
+        $form['order[depositorStreet]'] = 'Lindenweg';
+        $form['order[depositorHouseNumber]'] = '4';
+        $form['order[depositorPlz]'] = '52146';
+        $form['order[depositorCity]'] = 'Wuerselen';
+        $form['order[depositorCountry]'] = (string)$this->em()->getRepository(Country::class)->findOneBy([ 'isoCode' => 'DE' ])->getId();
+        $form['order[depositorPhoneNumber]'] = '02405 1234567';
+        $form['order[depositorEmail]'] = 'erika@example.com';
+        $form['order[iban]'] = 'de89 3704 0044 0532 0130 00';
+        $form['order[siblings][0][confirm]']->tick();
+        $form['order[confirm]']->tick();
+        $this->client->submit($form);
+
+        self::assertResponseRedirects('/orders');
+
+        $order = $this->em()->getRepository(Order::class)->findOneBy([ 'firstname' => 'Erik' ]);
+        $this->assertSame('+4924051234567', $order->getDepositorPhoneNumber());
+        $this->assertSame('Würselen', $order->getDepositorCity());
+        $this->assertSame(self::IBAN_PREVIEW, $order->getIban());
+        $this->assertSame(self::IBAN, $this->decrypt($order->getEncryptedIban()));
+        $this->assertSame('1. Kind', $order->getTicket()->getName());
+        $this->assertSame('Preisstufe 1', $order->getFareLevel()->getName());
+        $this->assertSame('90002', $order->getSiblings()->first()->getStudentAtSchool()->getExternalId());
+        $this->assertSame([ 'Die Angaben sind **richtig**.' ], $order->getConfirmations());
+        $this->assertSame('eltern@example.com', $order->getCreatedBy());
+    }
+
+    public function testInvalidIbanIsReported(): void {
+        $id = $this->createOrder()->getId();
+
+        $this->submitEditForm($id, [ 'order[iban]' => 'DE00370400440532013000' ]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('form[name="order"]', '(IBAN)');
+        $this->assertSame(self::IBAN, $this->decrypt($this->fetchOrderRow($id)['encrypted_iban']));
+    }
+
+    public function testEditOrderWithoutChangingIban(): void {
+        $id = $this->createOrder()->getId();
+        $encryptedIban = $this->fetchOrderRow($id)['encrypted_iban'];
+
+        $this->submitEditForm($id, [ 'order[depositorFirstname]' => 'Erwin' ]);
+
+        $row = $this->fetchOrderRow($id);
+        self::assertResponseRedirects(sprintf('/orders/%s', $row['uuid']));
+        $this->assertSame('Erwin', $row['depositor_firstname']);
+        $this->assertSame($encryptedIban, $row['encrypted_iban']);
+        $this->assertSame('eltern@example.com', $row['updated_by']);
+
+        $this->client->followRedirect();
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('body', self::IBAN_PREVIEW);
+    }
+
+    public function testEditOrderWithNewIban(): void {
+        $id = $this->createOrder()->getId();
+
+        $this->submitEditForm($id, [ 'order[iban]' => self::OTHER_IBAN ]);
+
+        $row = $this->fetchOrderRow($id);
+        self::assertResponseRedirects(sprintf('/orders/%s', $row['uuid']));
+        $this->assertSame(self::OTHER_IBAN_PREVIEW, $row['iban']);
+        $this->assertSame(self::OTHER_IBAN, $this->decrypt($row['encrypted_iban']));
+    }
+
+    public function testRemoveOrder(): void {
+        $order = $this->createOrder();
+
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/%s/remove', $order->getUuid()));
+        self::assertResponseIsSuccessful();
+
+        $form = $crawler->filter('form[name="confirm"]')->form();
+        $form['confirm[group_general][confirm]']->tick();
+        $this->client->submit($form);
+
+        self::assertResponseRedirects('/orders');
+        $this->assertSame(0, $this->em()->getRepository(Order::class)->count());
+    }
+
+    public function testOrderOfOtherParentsCannotBeEdited(): void {
+        $uuid = $this->createOrder()->getUuid();
+
+        $this->login('api@example.com');
+        $this->client->request('GET', sprintf('/orders/%s/edit', $uuid));
+        self::assertResponseRedirects('http://localhost/orders');
+    }
+
+    /**
+     * @param array<string, string> $values
+     */
+    private function submitEditForm(int $id, array $values): void {
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/%s/edit', $this->fetchOrderRow($id)['uuid']));
+        self::assertResponseIsSuccessful();
+
+        $form = $crawler->filter('form[name="order"]')->form($values);
+        $form['order[siblings][0][confirm]']->tick();
+        $form['order[confirm]']->tick();
+        $this->client->submit($form);
+    }
+}
