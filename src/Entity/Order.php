@@ -181,6 +181,24 @@ class Order implements Stringable {
     #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
     private DateTime|null $lastCheckedAt = null;
 
+    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
+    private DateTime|null $accountChangedAt = null;
+
+    /**
+     * Where the account was changed, with the same values as the origin in the audit log.
+     */
+    #[ORM\Column(type: Types::STRING, nullable: true)]
+    private string|null $accountChangedVia = null;
+
+    #[ORM\Column(type: Types::STRING, nullable: true)]
+    private string|null $accountChangedBy = null;
+
+    /**
+     * Not stored, as it only tells the new order of a continuation from an order placed by someone.
+     */
+    #[Ignore]
+    private bool $takenAccountChange = false;
+
     use TimestampableOnCreateTrait;
     use TimestampableOnUpdateTrait;
 
@@ -539,6 +557,48 @@ class Order implements Stringable {
     public function setLastCheckedAt(?DateTime $lastCheckedAt): Order {
         $this->lastCheckedAt = $lastCheckedAt;
         return $this;
+    }
+
+    public function getAccountChangedAt(): ?DateTime {
+        return $this->accountChangedAt;
+    }
+
+    public function setAccountChangedAt(?DateTime $accountChangedAt): Order {
+        $this->accountChangedAt = $accountChangedAt;
+        return $this;
+    }
+
+    public function getAccountChangedVia(): ?string {
+        return $this->accountChangedVia;
+    }
+
+    public function setAccountChangedVia(?string $accountChangedVia): Order {
+        $this->accountChangedVia = $accountChangedVia;
+        return $this;
+    }
+
+    public function getAccountChangedBy(): ?string {
+        return $this->accountChangedBy;
+    }
+
+    public function setAccountChangedBy(?string $accountChangedBy): Order {
+        $this->accountChangedBy = $accountChangedBy;
+        return $this;
+    }
+
+    /**
+     * Takes the last change of the account from another order, even if it is unknown there.
+     */
+    public function takeAccountChangeFrom(Order $order): Order {
+        $this->accountChangedAt = $order->getAccountChangedAt();
+        $this->accountChangedVia = $order->getAccountChangedVia();
+        $this->accountChangedBy = $order->getAccountChangedBy();
+        $this->takenAccountChange = true;
+        return $this;
+    }
+
+    public function hasTakenAccountChange(): bool {
+        return $this->takenAccountChange;
     }
 
     /**

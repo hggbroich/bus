@@ -37,6 +37,44 @@ class ContinueOrdersTest extends FunctionalTestCase {
     }
 
     /**
+     * Nobody changes the account when an order is continued, so its last change stays the one of the old order.
+     */
+    public function testLastChangeOfAccountIsKept(): void {
+        $id = $this->createOrder('90001', null, '-1 year')->getId();
+        $this->em()->getConnection()->executeStatement(
+            'UPDATE `order` SET account_changed_at = ?, account_changed_via = ?, account_changed_by = ? WHERE id = ?',
+            [ '2025-09-01 08:00:00', 'admin', 'admin@example.com', $id ]
+        );
+        $this->em()->clear();
+
+        $this->continueOrder($id);
+
+        $order = $this->findNewOrder('Erik');
+        $this->assertSame('2025-09-01 08:00:00', $order->getAccountChangedAt()->format('Y-m-d H:i:s'));
+        $this->assertSame('admin', $order->getAccountChangedVia());
+        $this->assertSame('admin@example.com', $order->getAccountChangedBy());
+    }
+
+    /**
+     * An unknown last change of the account stays unknown, as the continuation does not change the account.
+     */
+    public function testUnknownLastChangeOfAccountStaysUnknown(): void {
+        $id = $this->createOrder('90001', null, '-1 year')->getId();
+        $this->em()->getConnection()->executeStatement(
+            'UPDATE `order` SET account_changed_at = NULL, account_changed_via = NULL, account_changed_by = NULL WHERE id = ?',
+            [ $id ]
+        );
+        $this->em()->clear();
+
+        $this->continueOrder($id);
+
+        $order = $this->findNewOrder('Erik');
+        $this->assertNull($order->getAccountChangedAt());
+        $this->assertNull($order->getAccountChangedVia());
+        $this->assertNull($order->getAccountChangedBy());
+    }
+
+    /**
      * @return iterable<string, bool[]>
      */
     public static function siblingHasOrder(): iterable {

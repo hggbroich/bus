@@ -2,6 +2,7 @@
 
 namespace App\Tests\Functional\Api;
 
+use App\Audit\AuditSecurityProvider;
 use App\Entity\Country;
 use App\Entity\FareLevel;
 use App\Entity\Order;
@@ -101,6 +102,9 @@ class GetOrdersActionTest extends ApiTestCase {
                 'isIncorrect' => false,
                 'incorrect' => false,
                 'lastCheckedAt' => null,
+                'accountChangedAt' => $this->expectedDate($this->fetchOrderRow($id)['account_changed_at']),
+                'accountChangedVia' => AuditSecurityProvider::Console,
+                'accountChangedBy' => null,
                 'createdAt' => $this->expectedDate('2026-09-01 10:11:12'),
                 'createdBy' => 'eltern@example.com',
                 'updatedAt' => $this->expectedDate($this->fetchOrderRow($id)['updated_at']),

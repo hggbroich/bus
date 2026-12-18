@@ -26,7 +26,11 @@ class AuditSecurityProvider implements SecurityProviderInterface {
     public function __invoke(): array {
         $request = $this->requestStack->getMainRequest();
 
-        return [ $request?->getClientIp(), $this->message ?? $this->getOrigin($request) ];
+        return [ $request?->getClientIp(), $this->getOrigin() ];
+    }
+
+    public function getOrigin(): string {
+        return $this->message ?? $this->getOriginOfRequest($this->requestStack->getMainRequest());
     }
 
     public function handleMessage(string $message, callable $handle): mixed {
@@ -40,7 +44,7 @@ class AuditSecurityProvider implements SecurityProviderInterface {
         }
     }
 
-    private function getOrigin(Request|null $request): string {
+    private function getOriginOfRequest(Request|null $request): string {
         if($request === null) {
             return self::Console;
         }
