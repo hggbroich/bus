@@ -73,6 +73,21 @@ class OrderPagesTest extends FunctionalTestCase {
         $this->assertSame('eltern@example.com', $order->getCreatedBy());
     }
 
+    /**
+     * Siblings at the school are added from the assigned students and from the previous order. Each of them must be
+     * listed once, as the ticket depends on the number of siblings.
+     */
+    public function testSiblingsOfPreviousOrderAreAddedOnce(): void {
+        $this->createOrder(createdAt: '-1 year');
+
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));
+        self::assertResponseIsSuccessful();
+
+        $siblings = $crawler->filter('input[name^="order[siblings]"][name$="[firstname]"]')->each(fn($input) => $input->attr('value'));
+        $this->assertSame([ 'Lena' ], $siblings);
+    }
+
     public function testInvalidIbanIsReported(): void {
         $id = $this->createOrder()->getId();
 

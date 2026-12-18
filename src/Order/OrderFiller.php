@@ -58,7 +58,7 @@ readonly class OrderFiller {
 
         // Siblings
         foreach($recent->getSiblings() as $sibling) {
-            if($sibling->getStudentAtSchool()?->getId() !== $order->getStudent()->getId()) {
+            if($sibling->getStudentAtSchool()?->getId() !== $order->getStudent()->getId() && !$this->hasSibling($order, $sibling)) {
                 $order->addSibling(
                     new StudentSibling()
                         ->setFirstname($sibling->getFirstname())
@@ -69,6 +69,20 @@ readonly class OrderFiller {
                 );
             }
         }
+    }
+
+    /**
+     * Siblings at the school may have been added from the assigned students already. The ticket depends on the number
+     * of siblings, so they must not be added twice.
+     */
+    private function hasSibling(Order $order, StudentSibling $sibling): bool {
+        foreach($order->getSiblings() as $existingSibling) {
+            if($sibling->getStudentAtSchool() !== null && $existingSibling->getStudentAtSchool()?->getId() === $sibling->getStudentAtSchool()->getId()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function copyConfirmations(Order $order): void {
