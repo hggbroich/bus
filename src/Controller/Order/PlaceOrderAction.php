@@ -9,6 +9,7 @@ use App\Entity\StudentSibling;
 use App\Entity\User;
 use App\Form\OrderType;
 use App\Order\OrderFiller;
+use App\Order\SiblingOrderUpdater;
 use App\Repository\OrderRepositoryInterface;
 use App\Security\Voter\OrderVoter;
 use App\Settings\OrderSettings;
@@ -26,7 +27,8 @@ class PlaceOrderAction extends AbstractController {
     public function __construct(
         private readonly OrderRepositoryInterface $orderRepository,
         private readonly OrderSettings $orderSettings,
-        private readonly OrderFiller $orderFiller
+        private readonly OrderFiller $orderFiller,
+        private readonly SiblingOrderUpdater $siblingOrderUpdater
     ) { }
 
 
@@ -58,6 +60,7 @@ class PlaceOrderAction extends AbstractController {
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
+            $this->siblingOrderUpdater->addToOrdersOfSiblings($order, $user->getUserIdentifier());
             $this->orderRepository->persist($order);
             $this->addFlash('success', 'orders.place.success');
 
