@@ -142,9 +142,25 @@ class StudentSibling implements Stringable {
             return $this->studentAtSchool->getId() === $student->getId();
         }
 
-        return mb_strtolower(trim((string)$this->firstname)) === mb_strtolower(trim((string)$student->getFirstname()))
-            && mb_strtolower(trim((string)$this->lastname)) === mb_strtolower(trim((string)$student->getLastname()))
-            && $this->birthday?->format('Y-m-d') === $student->getBirthday()?->format('Y-m-d');
+        return $this->hasNameAndBirthday($student->getFirstname(), $student->getLastname(), $student->getBirthday());
+    }
+
+    public function isSameChildAs(StudentSibling $other): bool {
+        if($other->studentAtSchool !== null) {
+            return $this->refersTo($other->studentAtSchool);
+        }
+
+        if($this->studentAtSchool !== null) {
+            return $other->refersTo($this->studentAtSchool);
+        }
+
+        return $this->hasNameAndBirthday($other->firstname, $other->lastname, $other->birthday);
+    }
+
+    private function hasNameAndBirthday(string|null $firstname, string|null $lastname, DateTime|null $birthday): bool {
+        return mb_strtolower(trim((string)$this->firstname)) === mb_strtolower(trim((string)$firstname))
+            && mb_strtolower(trim((string)$this->lastname)) === mb_strtolower(trim((string)$lastname))
+            && $this->birthday?->format('Y-m-d') === $birthday?->format('Y-m-d');
     }
 
     #[Override]

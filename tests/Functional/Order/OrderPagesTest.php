@@ -144,6 +144,18 @@ class OrderPagesTest extends FunctionalTestCase {
         $this->assertSame([ 'Lena' ], $siblings);
     }
 
+    public function testStudentIsNotOfferedAsOwnSiblingWhenEditing(): void {
+        $lena = $this->createOrder('90002', '90001');
+
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/%s/edit', $lena->getUuid()));
+        self::assertResponseIsSuccessful();
+
+        $offered = $crawler->filter('select[name="order[siblings][0][studentAtSchool]"] option')->each(fn($option) => $option->attr('value'));
+        $this->assertContains((string)$this->findStudent('90001')->getId(), $offered);
+        $this->assertNotContains((string)$this->findStudent('90002')->getId(), $offered);
+    }
+
     public function testInvalidIbanIsReported(): void {
         $id = $this->createOrder()->getId();
 

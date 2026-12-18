@@ -35,6 +35,7 @@ class EditOrderAction extends AbstractController {
         $orderFiller->copyConfirmations($order);
 
         $form = $this->createForm(OrderType::class, $order, [
+            'exclude_student' => $order->getStudent(),
             'depositor_firstname_warning' => $order->getStudent()->getFirstname()
         ]);
         $form->handleRequest($request);

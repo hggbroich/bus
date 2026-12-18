@@ -1,3 +1,5 @@
 "Postal code {{ code }} is outside allowed area.": "PLZ {{ code }} ist außerhalb des Einzugsgebietes."
 "Street {{ name }} is not recognized. Did you misspelled it? {{ related }}": "Der Straßenname {{ name }} wurde nicht erkannt. Liegt ein Tippfehler vor? {{ related }}"
 "Deposit owner must not be a minor at {{ date }}.": "Kontoinhaber muss zum Stichtag {{ date }} volljährig sein."
+"The student cannot be listed as their own sibling.": "Das Kind selbst kann nicht als Geschwisterkind angegeben werden."
+"The sibling is listed more than once.": "Das Geschwisterkind ist mehrfach angegeben."

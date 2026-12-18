@@ -13,6 +13,7 @@ use Misd\PhoneNumberBundle\Validator\Constraints\PhoneNumber;
 use Symfony\Component\Serializer\Attribute\Ignore;
 use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use App\Validator as CustomAssert;
 
 #[ORM\Entity]
@@ -471,6 +472,36 @@ class Order {
 
     public function removeSibling(StudentSibling $sibling): void {
         $this->siblings->removeElement($sibling);
+    }
+
+    /**
+     * Each sibling counts for the ticket, so neither the student nor a sibling listed twice may count.
+     */
+    #[Assert\Callback]
+    public function validateSiblings(ExecutionContextInterface $context): void {
+        $listed = [ ];
+
+        foreach($this->siblings as $key => $sibling) {
+            $path = sprintf('siblings[%s].%s', $key, $sibling->getStudentAtSchool() !== null ? 'studentAtSchool' : 'firstname');
+
+            if(isset($this->student) && $sibling->refersTo($this->student)) {
+                $context->buildViolation('The student cannot be listed as their own sibling.')
+                    ->atPath($path)
+                    ->addViolation();
+                continue;
+            }
+
+            foreach($listed as $other) {
+                if($other->isSameChildAs($sibling)) {
+                    $context->buildViolation('The sibling is listed more than once.')
+                        ->atPath($path)
+                        ->addViolation();
+                    continue 2;
+                }
+            }
+
+            $listed[] = $sibling;
+        }
     }
 
     public function getConfirmations(): array {
