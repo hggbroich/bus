@@ -40,5 +40,10 @@ interface OrderRepositoryInterface {
 
     public function persist(Order $order): void;
 
+    /**
+     * Stores only the result of a check. A check does not change the order, so its timestamps and ticket must stay.
+     */
+    public function updateCheckResult(Order $order, bool $isIncorrect, DateTime $checkedAt): void;
+
     public function remove(Order $order): void;
 }

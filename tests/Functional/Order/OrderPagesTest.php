@@ -21,6 +21,21 @@ class OrderPagesTest extends FunctionalTestCase {
         self::assertSelectorTextContains('body', '1. Kind');
     }
 
+    /**
+     * Showing orders checks them, but must not change them.
+     */
+    public function testListDoesNotChangeOrders(): void {
+        $id = $this->createOrder(createdAt: '-1 year')->getId();
+        $this->assignOtherTicketAndFareLevel($id);
+        $row = $this->fetchOrderRow($id);
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', '/orders');
+        self::assertResponseIsSuccessful();
+
+        $this->assertOnlyCheckResultChanged($row, $id);
+    }
+
     public function testPlaceOrder(): void {
         $this->login('eltern@example.com');
         $crawler = $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));

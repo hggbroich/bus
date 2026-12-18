@@ -120,6 +120,19 @@ class AdminPagesTest extends FunctionalTestCase {
         self::assertSelectorTextContains('body', 'Lena');
     }
 
+    public function testShowingOrderDoesNotChangeIt(): void {
+        $id = $this->createOrder(createdAt: '-1 year')->getId();
+        $this->assignOtherTicketAndFareLevel($id);
+        $row = $this->fetchOrderRow($id);
+
+        foreach([ '/admin/order/%d', '/admin/order/%d/edit' ] as $page) {
+            $this->client->request('GET', sprintf($page, $id));
+            self::assertResponseIsSuccessful();
+        }
+
+        $this->assertOnlyCheckResultChanged($row, $id);
+    }
+
     public function testEditOrder(): void {
         $id = $this->createOrder()->getId();
         $encryptedIban = $this->fetchOrderRow($id)['encrypted_iban'];

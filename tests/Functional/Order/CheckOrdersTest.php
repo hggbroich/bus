@@ -15,6 +15,8 @@ class CheckOrdersTest extends FunctionalTestCase {
 
     public function testOrdersAreCheckedByWorker(): void {
         $id = $this->createOrder('90001', '90002')->getId();
+        $this->assignOtherTicketAndFareLevel($id);
+        $row = $this->fetchOrderRow($id);
 
         $settingsManager = self::getContainer()->get(SettingsManagerInterface::class);
         $orderSettings = $settingsManager->get(OrderSettings::class);
@@ -34,6 +36,8 @@ class CheckOrdersTest extends FunctionalTestCase {
         $this->assertNotNull($order->getLastCheckedAt());
         $this->assertTrue($order->isIncorrect(), 'There is no order for the sibling.');
         $this->assertSame(self::IBAN, $this->decrypt($order->getEncryptedIban()));
+
+        $this->assertOnlyCheckResultChanged($row, $id);
     }
 
     public function testOrdersAreNotCheckedWithoutEndOfCheckWindow(): void {

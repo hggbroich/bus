@@ -45,6 +45,20 @@ class OrderRepository extends AbstractRepository implements OrderRepositoryInter
     }
 
     #[Override]
+    public function updateCheckResult(Order $order, bool $isIncorrect, DateTime $checkedAt): void {
+        $this->em->createQueryBuilder()
+            ->update(Order::class, 'o')
+            ->set('o.isIncorrect', ':isIncorrect')
+            ->set('o.lastCheckedAt', ':checkedAt')
+            ->where('o.id = :id')
+            ->setParameter('isIncorrect', $isIncorrect)
+            ->setParameter('checkedAt', $checkedAt)
+            ->setParameter('id', $order->getId())
+            ->getQuery()
+            ->execute();
+    }
+
+    #[Override]
     public function remove(Order $order): void {
         $this->em->remove($order);
         $this->em->flush();
