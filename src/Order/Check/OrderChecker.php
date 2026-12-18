@@ -49,7 +49,7 @@ readonly class OrderChecker {
     }
 
     public function checkAllInCurrentWindowAsync(): int {
-        if($this->orderSettings->checkWindowStart === null || $this->orderSettings->checkWindowEnd === true) {
+        if($this->orderSettings->checkWindowStart === null || $this->orderSettings->checkWindowEnd === null) {
             return 0;
         }
 

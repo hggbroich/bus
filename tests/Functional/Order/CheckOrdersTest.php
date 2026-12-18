@@ -36,6 +36,19 @@ class CheckOrdersTest extends FunctionalTestCase {
         $this->assertSame(self::IBAN, $this->decrypt($order->getEncryptedIban()));
     }
 
+    public function testOrdersAreNotCheckedWithoutEndOfCheckWindow(): void {
+        $this->createOrder();
+
+        $settingsManager = self::getContainer()->get(SettingsManagerInterface::class);
+        $orderSettings = $settingsManager->get(OrderSettings::class);
+        $orderSettings->checkWindowStart = new DateTime('-1 day');
+        $orderSettings->checkWindowEnd = null;
+        $settingsManager->save();
+
+        $this->runConsoleCommand('app:orders:check');
+        $this->assertSame(0, $this->em()->getConnection()->fetchOne('SELECT COUNT(*) FROM messenger_messages'));
+    }
+
     /**
      * @param array<string, mixed> $input
      */
