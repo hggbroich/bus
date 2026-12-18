@@ -197,6 +197,27 @@ class AdminPagesTest extends FunctionalTestCase {
         $this->assertSame(7.25, $student->getConfirmedDistanceToPublicSchool());
     }
 
+    /**
+     * Only distances changed by parents need a new confirmation.
+     */
+    public function testStudentAdminKeepsConfirmedDistance(): void {
+        $user = $this->em()->getRepository(User::class)->findOneBy([ 'username' => 'api@example.com' ]);
+        $user->setRoles([ 'ROLE_USER', 'ROLE_STUDENT_ADMIN' ]);
+        $this->em()->flush();
+
+        $this->login('api@example.com');
+        $crawler = $this->client->request('GET', sprintf('/admin/student/%d/edit', $this->findStudent('90001')->getId()));
+        $this->client->submit($crawler->filter('form[name="Student"]')->form([
+            'Student[distanceToSchool]' => '3,4',
+            'Student[confirmedDistanceToSchool]' => '3,4'
+        ]));
+        self::assertResponseRedirects();
+
+        $student = $this->findStudent('90001');
+        $this->assertSame(3.4, $student->getDistanceToSchool());
+        $this->assertSame(3.4, $student->getConfirmedDistanceToSchool());
+    }
+
     public function testSchoolAutocompletion(): void {
         $crawler = $this->client->request('GET', sprintf('/admin/student/%d/edit', $this->findStudent('90001')->getId()));
 
