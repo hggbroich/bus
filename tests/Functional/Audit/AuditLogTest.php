@@ -116,6 +116,26 @@ class AuditLogTest extends FunctionalTestCase {
         }
     }
 
+    /**
+     * A new IBAN is recorded by the last change of the account only.
+     */
+    public function testNewIbanIsRecordedAsChangeOfAccount(): void {
+        $id = $this->createOrder()->getId();
+        // The log leaves out values that stay the same, so the last change is moved before the one of this test.
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET account_changed_at = ? WHERE id = ?', [ '2025-09-01 08:00:00', $id ]);
+        $this->em()->clear();
+
+        $this->submitEditForm($id, [ 'order[iban]' => self::OTHER_IBAN ]);
+        self::assertResponseRedirects();
+
+        $diffs = json_decode($this->fetchAuditRows('order_audit', $id, 'update')[0]['diffs'], true);
+        $this->assertArrayHasKey('accountChangedAt', $diffs);
+        $this->assertSame(AuditSecurityProvider::Parents, $diffs['accountChangedVia']['new']);
+        $this->assertSame('eltern@example.com', $diffs['accountChangedBy']['new']);
+        $this->assertArrayNotHasKey('iban', $diffs);
+        $this->assertArrayNotHasKey('encryptedIban', $diffs);
+    }
+
     public function testApiTokenIsNeverRecorded(): void {
         [ $fields, $values ] = $this->readWholeLog();
 
