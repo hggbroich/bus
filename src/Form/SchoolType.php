@@ -33,6 +33,7 @@ class SchoolType extends EntityType {
         $resolver->setDefault('multiple', false);
         $resolver->setDefault('expanded', false);
         $resolver->setDefault('exclude_own_school', true);
+        $resolver->setDefault('only_public_gymnasiums', false);
 
         $resolver->setDefault('query_builder', function(EntityRepository $repository): QueryBuilder {
             return $repository->createQueryBuilder('s')
@@ -47,6 +48,12 @@ class SchoolType extends EntityType {
             if($queryBuilder !== null && $options['exclude_own_school'] === true && $this->orderSettings->school !== null) {
                 $queryBuilder->andWhere('s.id != :school')
                     ->setParameter('school', $this->orderSettings->school->getId());
+            }
+
+            // Schools imported before the school form was known stay selectable until the next import
+            if($queryBuilder !== null && $options['only_public_gymnasiums'] === true) {
+                $queryBuilder->andWhere('(s.schoolForm = :gymnasium AND s.isPublic = true) OR s.schoolForm IS NULL')
+                    ->setParameter('gymnasium', School::GymnasiumSchoolForm);
             }
 
             return $queryBuilder;

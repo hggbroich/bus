@@ -73,6 +73,7 @@ class StudentType extends AbstractType {
                 'label' => 'label.public_school.label',
                 'help' => 'label.public_school.help',
                 'placeholder' => 'label.public_school.placeholder',
+                'only_public_gymnasiums' => true,
                 'attr' => [
                     'data-choice' => 'true'
                 ]

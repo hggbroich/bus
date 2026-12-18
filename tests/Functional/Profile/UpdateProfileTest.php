@@ -74,4 +74,23 @@ class UpdateProfileTest extends FunctionalTestCase {
         $this->assertSame(0.0, $student->getConfirmedDistanceToPublicSchool());
         $this->assertNotSame(0.0, $student->getConfirmedDistanceToSchool());
     }
+
+    /**
+     * Only public gymnasiums count as nearest public school. Schools imported before their school form was known stay
+     * selectable until the next import of the schools.
+     */
+    public function testOnlyPublicGymnasiumsCanBeChosenAsPublicSchool(): void {
+        $withoutSchoolForm = new School()->setSchoolNumber(990005)->setName('Gymnasium ohne Schulform')->setAddress('Schulweg 5')->setCity('Alsdorf');
+        $this->em()->persist(new School()->setSchoolNumber(990003)->setName('Grundschule Alsdorf')->setAddress('Schulweg 3')->setCity('Alsdorf')->setSchoolForm('02')->setIsPublic(true));
+        $this->em()->persist(new School()->setSchoolNumber(990004)->setName('Privatgymnasium Alsdorf')->setAddress('Schulweg 4')->setCity('Alsdorf')->setSchoolForm(School::GymnasiumSchoolForm)->setIsPublic(false));
+        $this->em()->persist($withoutSchoolForm);
+        $this->em()->flush();
+
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/profile/%s', $this->findStudent('90001')->getUuid()));
+        self::assertResponseIsSuccessful();
+
+        $schools = $crawler->filter('select[name="student[publicSchool]"] option[value!=""]')->each(fn($option) => $option->attr('value'));
+        $this->assertSame([ (string)$withoutSchoolForm->getId(), (string)$this->findStudent('90001')->getPublicSchool()->getId() ], $schools);
+    }
 }
