@@ -65,7 +65,7 @@ readonly class OrderFiller {
                         ->setLastname($sibling->getLastname())
                         ->setBirthday($sibling->getBirthday())
                         ->setStudentAtSchool($sibling->getStudentAtSchool())
-                        ->setSchool($sibling->getStudentAtSchool() ? $ownSchool : null)
+                        ->setSchool($sibling->getStudentAtSchool() ? $ownSchool : $sibling->getSchool())
                 );
             }
         }

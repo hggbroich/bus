@@ -4,8 +4,11 @@ namespace App\Tests\Functional\Order;
 
 use App\Entity\Country;
 use App\Entity\Order;
+use App\Entity\School;
+use App\Entity\StudentSibling;
 use App\Entity\User;
 use App\Tests\Functional\FunctionalTestCase;
+use DateTime;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class OrderPagesTest extends FunctionalTestCase {
@@ -86,6 +89,28 @@ class OrderPagesTest extends FunctionalTestCase {
 
         $siblings = $crawler->filter('input[name^="order[siblings]"][name$="[firstname]"]')->each(fn($input) => $input->attr('value'));
         $this->assertSame([ 'Lena' ], $siblings);
+    }
+
+    public function testSchoolOfSiblingAtOtherSchoolIsTakenOver(): void {
+        $id = $this->createOrder(createdAt: '-1 year')->getId();
+        $school = $this->em()->getRepository(School::class)->findOneBy([ 'schoolNumber' => 990002 ]);
+        $this->em()->find(Order::class, $id)->addSibling(
+            new StudentSibling()
+                ->setFirstname('Paul')
+                ->setLastname('Mustermann')
+                ->setBirthday(new DateTime('2010-05-06'))
+                ->setSchool($school)
+        );
+        $this->em()->flush();
+
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));
+        self::assertResponseIsSuccessful();
+
+        $paul = $crawler->filter('input[name^="order[siblings]"][name$="[firstname]"][value="Paul"]')->attr('name');
+        $schoolField = str_replace('[firstname]', '[school]', $paul);
+        $selected = $crawler->filter(sprintf('select[name="%s"] option[selected]', $schoolField))->each(fn($option) => $option->attr('value'));
+        $this->assertSame([ (string)$school->getId() ], $selected);
     }
 
     public function testInvalidIbanIsReported(): void {
