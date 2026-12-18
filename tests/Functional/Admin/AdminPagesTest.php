@@ -161,6 +161,7 @@ class AdminPagesTest extends FunctionalTestCase {
     public static function invalidIbans(): iterable {
         yield 'wrong check digits' => [ 'DE00370400440532013000' ];
         yield 'preview' => [ '******************1234' ];
+        yield 'empty' => [ '' ];
     }
 
     /**

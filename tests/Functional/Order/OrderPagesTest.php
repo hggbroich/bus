@@ -123,6 +123,16 @@ class OrderPagesTest extends FunctionalTestCase {
         $this->assertSame(self::IBAN, $this->decrypt($this->fetchOrderRow($id)['encrypted_iban']));
     }
 
+    public function testEmptyIbanIsReported(): void {
+        $id = $this->createOrder()->getId();
+
+        $this->submitEditForm($id, [ 'order[iban]' => '' ]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('form[name="order"]', 'nicht leer');
+        $this->assertSame(self::IBAN, $this->decrypt($this->fetchOrderRow($id)['encrypted_iban']));
+    }
+
     public function testEditOrderWithoutChangingIban(): void {
         $id = $this->createOrder()->getId();
         $encryptedIban = $this->fetchOrderRow($id)['encrypted_iban'];

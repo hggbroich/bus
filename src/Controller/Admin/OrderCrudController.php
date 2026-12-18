@@ -258,6 +258,7 @@ class OrderCrudController extends AbstractCrudController
                 ->hideOnIndex(),
             FormField::addColumn(6),
             TextField::new('iban', 'IBAN')
+                ->setFormTypeOption('empty_data', '')
                 ->setHelp('Die IBAN nach dem Abschicken des Formulars verschlüsselt und liegt online nicht mehr im Klartext vor. Wenn die IBAN hier nicht geändert wird, bleibt der verschlüsselte Wert erhalten.')
                 ->hideOnIndex(),
             FormField::addColumn(6),

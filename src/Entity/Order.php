@@ -88,6 +88,7 @@ class Order {
         previewGenerator: IbanPreviewGenerator::class,
         preventEncryptionValuePropertyName: 'preventEncryptionValue'
     )]
+    #[Assert\NotBlank(groups: ['iban'])]
     #[Assert\Iban(groups: ['iban'])]
     #[Ignore]
     private string $iban;
