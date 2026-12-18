@@ -10,6 +10,7 @@
         "ext-sodium": "*",
         "ext-zip": "*",
         "ext-zlib": "*",
+        "damienharper/auditor-bundle": "^6.3",
         "doctrine/dbal": "^4.6.0",
         "doctrine/doctrine-bundle": "^3.4.2",
         "doctrine/doctrine-migrations-bundle": "^4.0.1",

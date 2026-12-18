@@ -42,7 +42,7 @@ class AdminPagesTest extends FunctionalTestCase {
         array_push($pages, '/admin/order/create', '/admin/order/export', '/admin/order/export/siblings', '/admin/order/export/bezreg', '/admin/order/continue');
         array_push($pages, '/admin/student/import', '/admin/student/import/buscompany', '/admin/student/import/studentdata');
         array_push($pages, '/admin/settings/app', '/admin/settings/orders', '/admin/settings/profile', '/admin/settings/export');
-        array_push($pages, '/admin/logs', '/admin/messenger', '/admin/messenger/history');
+        array_push($pages, '/admin/logs', '/admin/messenger', '/admin/messenger/history', '/admin/audit');
 
         foreach($pages as $page) {
             yield $page => [ $page ];
@@ -72,7 +72,7 @@ class AdminPagesTest extends FunctionalTestCase {
      * @return iterable<string, array{string, string, int}>
      */
     public static function pagesForRoles(): iterable {
-        $adminPages = [ 'settings/app', 'settings/orders', 'settings/profile', 'settings/import', 'settings/export', 'city', 'street', 'country', 'ticket', 'fare-level', 'payment-interval', 'api-access-token', 'api-access-token/new' ];
+        $adminPages = [ 'settings/app', 'settings/orders', 'settings/profile', 'settings/import', 'settings/export', 'city', 'street', 'country', 'ticket', 'fare-level', 'payment-interval', 'api-access-token', 'api-access-token/new', 'audit' ];
 
         foreach($adminPages as $page) {
             foreach([ 'ROLE_STUDENT_ADMIN', 'ROLE_ORDER_ADMIN' ] as $role) {
@@ -86,7 +86,7 @@ class AdminPagesTest extends FunctionalTestCase {
     }
 
     /**
-     * Settings, catalogs and API tokens are reserved for ROLE_ADMIN, as the menu shows.
+     * Settings, catalogs, API tokens and the audit log are reserved for ROLE_ADMIN, as the menu shows.
      */
     #[DataProvider('pagesForRoles')]
     public function testPagesDependOnRole(string $page, string $role, int $expectedStatusCode): void {
