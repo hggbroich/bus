@@ -255,6 +255,18 @@ class AdminPagesTest extends FunctionalTestCase {
         $this->assertFalse($settings->lockDistanceToSchoolIfConfirmed);
     }
 
+    /**
+     * A page saves only its own settings. Incomplete settings of other pages, as after a new installation, must not
+     * prevent this.
+     */
+    public function testSettingsAreSavedWhileOtherSettingsAreIncomplete(): void {
+        $this->em()->getConnection()->executeStatement('DELETE FROM setting WHERE `key` = ?', [ 'app' ]);
+
+        $this->submitSettings('profile', [ 'form[lockStopIfDistanceIsConfirmed]' => true ]);
+
+        $this->assertTrue($this->getSettings(ProfileSettings::class)->lockStopIfDistanceIsConfirmed);
+    }
+
     public function testSaveExportSettings(): void {
         $this->submitSettings('export', [ 'form[studentIdPrefix]' => 'WUE-' ], [
             'additionalColumns' => [ [ 'key' => 'Mandant', 'value' => '12', 'type' => 'integer' ] ]
