@@ -4,7 +4,9 @@ namespace App\Tests\Functional\Profile;
 
 use App\Entity\School;
 use App\Profile\ProfileCompleteChecker;
+use App\Settings\ProfileSettings;
 use App\Tests\Functional\FunctionalTestCase;
+use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class UpdateProfileTest extends FunctionalTestCase {
@@ -73,6 +75,47 @@ class UpdateProfileTest extends FunctionalTestCase {
         $this->assertSame($school->getId(), $student->getPublicSchool()->getId());
         $this->assertSame(0.0, $student->getConfirmedDistanceToPublicSchool());
         $this->assertNotSame(0.0, $student->getConfirmedDistanceToSchool());
+    }
+
+    /**
+     * @return iterable<string, bool[]>
+     */
+    public static function publicGymnasium(): iterable {
+        yield 'public gymnasium' => [ true ];
+        yield 'other school' => [ false ];
+    }
+
+    /**
+     * Parents have to correct a school which is no public gymnasium, even if its distance is confirmed.
+     */
+    #[DataProvider('publicGymnasium')]
+    public function testConfirmedPublicSchoolIsLockedOnlyIfValid(bool $isPublicGymnasium): void {
+        if(!$isPublicGymnasium) {
+            $this->assignPrimarySchoolAsPublicSchool('90001');
+        }
+
+        $settingsManager = self::getContainer()->get(SettingsManagerInterface::class);
+        $settings = $settingsManager->get(ProfileSettings::class);
+        $settings->lockPublicSchoolIfDistanceIsConfirmed = true;
+        $settings->lockDistanceToPublicSchoolIfConfirmed = true;
+        $settingsManager->save();
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', sprintf('/profile/%s', $this->findStudent('90001')->getUuid()));
+
+        self::assertSelectorCount($isPublicGymnasium ? 1 : 0, 'select[name="student[publicSchool]"][disabled]');
+        self::assertSelectorCount($isPublicGymnasium ? 1 : 0, 'input[name="student[distanceToPublicSchool]"][disabled]');
+    }
+
+    public function testProfileWithOtherSchoolThanPublicGymnasiumIsIncomplete(): void {
+        $this->assignPrimarySchoolAsPublicSchool('90001');
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', '/profile');
+        self::assertSelectorTextContains('body', 'kein öffentliches Gymnasium');
+
+        $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));
+        self::assertResponseRedirects('http://localhost/orders');
     }
 
     /**

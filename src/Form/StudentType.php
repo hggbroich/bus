@@ -107,7 +107,8 @@ class StudentType extends AbstractType {
                     }
                 }
 
-                if($data->getConfirmedDistanceToPublicSchool() > 0) {
+                // Parents have to choose another school if theirs is no public gymnasium, so nothing is locked then
+                if($data->getConfirmedDistanceToPublicSchool() > 0 && $data->getPublicSchool()?->isKnownToBeNoPublicGymnasium() !== true) {
                     if($this->profileSettings->lockPublicSchoolIfDistanceIsConfirmed) {
                         $this->disableField($form, $form->get('publicSchool'));
                     }

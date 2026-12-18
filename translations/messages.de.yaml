@@ -269,6 +269,8 @@ orders:
             message: 'Für mindestens ein Geschwisterkind wurde noch keine Bestellung aufgegeben, obwohl das Geschwisterkind bei einer Bestellung als Geschwisterkind mit Ticket angegeben wurde.'
         self_included:
             message: 'Bei der Bestellung des Geschwisterkindes wurde das andere Kind nicht unter den Geschwistern aufgelistet.'
+        public_school_no_gymnasium:
+            message: 'Die nächste öffentliche Schule ist kein öffentliches Gymnasium.'
 
     requirements:
         checks:
@@ -306,6 +308,7 @@ profile:
             change: Stammdaten ändern
 
         public_school: Es wurde keine öffentliche Schule angegeben.
+        public_school_no_gymnasium: Die angegebene öffentliche Schule ist kein öffentliches Gymnasium. Bitte das nächstgelegene öffentliche Gymnasium auswählen.
         distance_public_school: Es wurde keine Distanz zur öffentlichen Schule angegeben.
         distance_public_school_confirmed: Die Distanz zur öffentlichen Schule wurde noch nicht durch die Schule bestätigt.
         distance_school: Es wurde keine Distanz zur Schule angegeben.

@@ -121,6 +121,14 @@ class School implements Stringable {
         return $this->schoolForm === self::GymnasiumSchoolForm && $this->isPublic === true;
     }
 
+    /**
+     * Schools imported before the school form was known are not reported until the next import of the schools.
+     */
+    #[Ignore]
+    public function isKnownToBeNoPublicGymnasium(): bool {
+        return $this->schoolForm !== null && !$this->isPublicGymnasium();
+    }
+
     public function __toString(): string {
         return sprintf('%d %s (%s, %s)', $this->getSchoolNumber(), $this->getName(), $this->getAddress(), $this->getCity());
     }

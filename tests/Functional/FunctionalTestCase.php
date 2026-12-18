@@ -247,6 +247,18 @@ abstract class FunctionalTestCase extends WebTestCase {
     }
 
     /**
+     * Assigns a primary school as nearest public school, as an import of distances may do.
+     */
+    protected function assignPrimarySchoolAsPublicSchool(string $externalId): School {
+        $school = new School()->setSchoolNumber(990003)->setName('Grundschule Alsdorf')->setAddress('Schulweg 3')->setCity('Alsdorf')->setSchoolForm('02')->setIsPublic(true);
+        $this->em()->persist($school);
+        $this->findStudent($externalId)->setPublicSchool($school);
+        $this->em()->flush();
+
+        return $school;
+    }
+
+    /**
      * Simulates an order whose ticket and fare level were assigned with a configuration that has changed since. The
      * entity manager is cleared afterwards, so that it loads the changed order.
      */
