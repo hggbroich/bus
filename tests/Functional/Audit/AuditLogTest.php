@@ -152,6 +152,31 @@ class AuditLogTest extends FunctionalTestCase {
     }
 
     /**
+     * Known issue of damienharper/auditor 3.4: it keeps a change rolled back and records it with the next change of the
+     * same process. This test fails once an update fixes that, so that the expectation can be turned around.
+     */
+    public function testRolledBackChangeIsRecordedWithNextChange(): void {
+        $id = $this->createOrder()->getId();
+        $connection = $this->em()->getConnection();
+
+        $connection->beginTransaction();
+        $this->em()->find(Order::class, $id)->setDepositorFirstname('Erwin');
+        $this->em()->flush();
+        $connection->rollBack();
+        $this->em()->clear();
+
+        $this->em()->find(Order::class, $id)->setDepositorLastname('Muster');
+        $this->em()->flush();
+
+        $recordedFields = [ ];
+        foreach($this->fetchAuditRows('order_audit', $id, 'update') as $entry) {
+            $recordedFields = [ ...$recordedFields, ...array_keys(json_decode($entry['diffs'], true)) ];
+        }
+        $this->assertContains('depositorLastname', $recordedFields);
+        $this->assertContains('depositorFirstname', $recordedFields, 'The auditor no longer records changes rolled back. Turn this expectation around.');
+    }
+
+    /**
      * @param array<string, string> $values
      */
     private function submitEditForm(int $id, array $values): void {
