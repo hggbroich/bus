@@ -47,6 +47,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 #[IsGranted('ROLE_ORDER_ADMIN')]
 class OrderCrudController extends AbstractCrudController
@@ -58,7 +59,8 @@ class OrderCrudController extends AbstractCrudController
         private readonly RequestStack $requestStack,
         private readonly OrderFiller $orderFiller,
         private readonly FareLevelSetter $fareLevelSetter,
-        private readonly StudentRepositoryInterface $studentRepository
+        private readonly StudentRepositoryInterface $studentRepository,
+        private readonly TranslatorInterface $translator
     ) {
 
     }
@@ -78,6 +80,16 @@ class OrderCrudController extends AbstractCrudController
             ->setFormOptions([
                 'validation_groups' => fn(FormInterface $form): array => $this->getValidationGroups($form->getData())
             ]);
+    }
+
+    /**
+     * Background processes record their own name, which has no translation if it is new.
+     */
+    private function translateOrigin(string $origin): string {
+        $key = sprintf('audit.origins.%s', $origin);
+        $translation = $this->translator->trans($key);
+
+        return $translation !== $key ? $translation : $origin;
     }
 
     /**
@@ -301,6 +313,22 @@ class OrderCrudController extends AbstractCrudController
             DateTimeField::new('updatedAt', 'Aktualisiert am')
                 ->setDisabled()
                 ->hideWhenCreating()
+                ->hideOnForm(),
+
+            FormField::addColumn(6),
+            DateTimeField::new('accountChangedAt', 'Konto zuletzt geändert am')
+                ->setDisabled()
+                ->hideOnForm(),
+
+            FormField::addColumn(6),
+            TextField::new('accountChangedVia', 'Konto zuletzt geändert über')
+                ->formatValue(fn(string|null $via): string|null => $via === null ? null : $this->translateOrigin($via))
+                ->setDisabled()
+                ->hideOnForm(),
+
+            FormField::addColumn(6),
+            TextField::new('accountChangedBy', 'Konto zuletzt geändert von')
+                ->setDisabled()
                 ->hideOnForm(),
 
             FormField::addColumn(6),

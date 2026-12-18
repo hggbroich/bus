@@ -62,6 +62,17 @@ class AccountChangeTest extends FunctionalTestCase {
         $this->assertNull($row['account_changed_by']);
     }
 
+    public function testLastChangeOfAccountIsShownInAdminArea(): void {
+        $id = $this->createOrderChangedEarlier();
+
+        $this->login('admin@example.com');
+        $this->client->request('GET', sprintf('/admin/order/%d', $id));
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('body', 'Konto zuletzt geändert über');
+        self::assertSelectorTextContains('body', 'Elternseiten');
+    }
+
     private function createOrderChangedEarlier(): int {
         $id = $this->createOrder()->getId();
         $this->em()->getConnection()->executeStatement(
