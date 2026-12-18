@@ -256,6 +256,16 @@ class AdminPagesTest extends FunctionalTestCase {
         self::assertSelectorTextContains('body', 'Würselen Markt');
     }
 
+    public function testOtherSchoolThanPublicGymnasiumIsShownAsWarning(): void {
+        $this->assignPrimarySchoolAsPublicSchool('90001');
+
+        foreach([ '/admin/student/%d', '/admin/student/%d/edit' ] as $page) {
+            $this->client->request('GET', sprintf($page, $this->findStudent('90001')->getId()));
+            self::assertResponseIsSuccessful();
+            self::assertSelectorTextContains('.alert-warning', 'kein öffentliches Gymnasium');
+        }
+    }
+
     public function testEditStudent(): void {
         $crawler = $this->client->request('GET', sprintf('/admin/student/%d/edit', $this->findStudent('90001')->getId()));
         self::assertResponseIsSuccessful();
