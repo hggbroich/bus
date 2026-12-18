@@ -87,8 +87,8 @@ abstract class FunctionalTestCase extends WebTestCase {
             $em->persist(new FareLevel()->setCity($name)->setName(sprintf('Preisstufe %s', $level))->setLevel($level));
         }
 
-        $school = new School()->setSchoolNumber(990001)->setName('Testgymnasium Würselen')->setAddress('Schulstraße 1')->setPlz(52146)->setCity('Würselen');
-        $publicSchool = new School()->setSchoolNumber(990002)->setName('Testgymnasium Alsdorf')->setAddress('Schulstraße 2')->setPlz(52477)->setCity('Alsdorf');
+        $school = new School()->setSchoolNumber(990001)->setName('Testgymnasium Würselen')->setAddress('Schulstraße 1')->setPlz(52146)->setCity('Würselen')->setSchoolForm(School::GymnasiumSchoolForm)->setIsPublic(false);
+        $publicSchool = new School()->setSchoolNumber(990002)->setName('Testgymnasium Alsdorf')->setAddress('Schulstraße 2')->setPlz(52477)->setCity('Alsdorf')->setSchoolForm(School::GymnasiumSchoolForm)->setIsPublic(true);
         $em->persist($school);
         $em->persist($publicSchool);
 
