@@ -155,6 +155,29 @@ class AdminPagesTest extends FunctionalTestCase {
         $this->assertSame('admin@example.com', $order->getUpdatedBy());
     }
 
+    /**
+     * @return iterable<string, string[]>
+     */
+    public static function invalidIbans(): iterable {
+        yield 'wrong check digits' => [ 'DE00370400440532013000' ];
+        yield 'preview' => [ '******************1234' ];
+    }
+
+    /**
+     * A preview or an invalid IBAN would replace the encrypted IBAN, which then cannot be restored.
+     */
+    #[DataProvider('invalidIbans')]
+    public function testInvalidIbanIsRejected(string $iban): void {
+        $id = $this->createOrder()->getId();
+        $encryptedIban = $this->fetchOrderRow($id)['encrypted_iban'];
+
+        $crawler = $this->client->request('GET', sprintf('/admin/order/%d/edit', $id));
+        $this->client->submit($crawler->filter('form[name="Order"]')->form([ 'Order[iban]' => $iban ]));
+
+        self::assertResponseStatusCodeSame(422);
+        $this->assertSame($encryptedIban, $this->fetchOrderRow($id)['encrypted_iban']);
+    }
+
     public function testCreateOrder(): void {
         $crawler = $this->client->request('GET', '/admin/order/create');
         $this->client->submit($crawler->filter('form[name="choose_student_for_order"]')->form([

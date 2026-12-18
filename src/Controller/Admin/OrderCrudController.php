@@ -39,6 +39,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -72,7 +73,21 @@ class OrderCrudController extends AbstractCrudController
             ->overrideTemplate('crud/detail', 'admin/pages/orders/detail.html.twig')
             ->overrideTemplate('crud/edit', 'admin/pages/orders/edit.html.twig')
             ->renderContentMaximized()
-            ->setPaginatorPageSize(35);
+            ->setPaginatorPageSize(35)
+            ->setFormOptions([
+                'validation_groups' => fn(FormInterface $form): array => $this->getValidationGroups($form->getData())
+            ]);
+    }
+
+    /**
+     * The form shows the preview of the IBAN, which is no valid IBAN. Only a changed IBAN is validated, as in OrderType.
+     */
+    private function getValidationGroups(mixed $order): array {
+        if($order instanceof Order && $order->getIban() !== $order->getPreventEncryptionValue()) {
+            return [ 'Default', 'iban' ];
+        }
+
+        return [ 'Default' ];
     }
 
     public function configureFilters(Filters $filters): Filters {
