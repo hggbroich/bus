@@ -69,6 +69,37 @@ class AdminPagesTest extends FunctionalTestCase {
         self::assertResponseStatusCodeSame(403);
     }
 
+    /**
+     * @return iterable<string, array{string, string, int}>
+     */
+    public static function pagesForRoles(): iterable {
+        $adminPages = [ 'settings/app', 'settings/orders', 'settings/profile', 'settings/import', 'settings/export', 'city', 'street', 'country', 'ticket', 'fare-level', 'payment-interval', 'api-access-token', 'api-access-token/new' ];
+
+        foreach($adminPages as $page) {
+            foreach([ 'ROLE_STUDENT_ADMIN', 'ROLE_ORDER_ADMIN' ] as $role) {
+                yield sprintf('%s %s', $page, $role) => [ $page, $role, 403 ];
+            }
+        }
+
+        yield 'student ROLE_STUDENT_ADMIN' => [ 'student', 'ROLE_STUDENT_ADMIN', 200 ];
+        yield 'order ROLE_ORDER_ADMIN' => [ 'order', 'ROLE_ORDER_ADMIN', 200 ];
+        yield 'order/create ROLE_ORDER_ADMIN' => [ 'order/create', 'ROLE_ORDER_ADMIN', 200 ];
+    }
+
+    /**
+     * Settings, catalogs and API tokens are reserved for ROLE_ADMIN, as the menu shows.
+     */
+    #[DataProvider('pagesForRoles')]
+    public function testPagesDependOnRole(string $page, string $role, int $expectedStatusCode): void {
+        $user = $this->em()->getRepository(User::class)->findOneBy([ 'username' => 'api@example.com' ]);
+        $user->setRoles([ 'ROLE_USER', $role ]);
+        $this->em()->flush();
+
+        $this->login('api@example.com');
+        $this->client->request('GET', sprintf('/admin/%s', $page));
+        self::assertResponseStatusCodeSame($expectedStatusCode);
+    }
+
     public function testOrderList(): void {
         $this->createOrder();
 

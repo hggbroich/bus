@@ -4,7 +4,9 @@ namespace App\Tests\Functional\Order;
 
 use App\Entity\Country;
 use App\Entity\Order;
+use App\Entity\User;
 use App\Tests\Functional\FunctionalTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class OrderPagesTest extends FunctionalTestCase {
 
@@ -115,6 +117,55 @@ class OrderPagesTest extends FunctionalTestCase {
         $this->login('api@example.com');
         $this->client->request('GET', sprintf('/orders/%s/edit', $uuid));
         self::assertResponseRedirects('http://localhost/orders');
+    }
+
+    public function testOrderOfOtherParentsIsNotShown(): void {
+        $uuid = $this->createOrder()->getUuid();
+
+        $this->login('api@example.com');
+        $this->client->request('GET', sprintf('/orders/%s', $uuid));
+        self::assertResponseRedirects('http://localhost/orders');
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', sprintf('/orders/%s', $uuid));
+        self::assertResponseIsSuccessful();
+    }
+
+    public function testOrderCannotBePlacedForStudentOfOtherParents(): void {
+        $student = $this->findStudent('90002');
+        $this->em()->getRepository(User::class)->findOneBy([ 'username' => 'eltern@example.com' ])->removeAssociatedBorrower($student);
+        $this->em()->flush();
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', sprintf('/orders/place/%s', $student->getUuid()));
+        self::assertResponseRedirects('http://localhost/orders');
+    }
+
+    /**
+     * @return iterable<string, string[]>
+     */
+    public static function changingPages(): iterable {
+        yield 'edit' => [ 'edit' ];
+        yield 'remove' => [ 'remove' ];
+    }
+
+    /**
+     * Orders of previous windows can only be viewed, even if a new window is open.
+     */
+    #[DataProvider('changingPages')]
+    public function testOrderOfPreviousWindowCannotBeChanged(string $page): void {
+        $previous = $this->createOrder(createdAt: '-1 year')->getUuid();
+        $current = $this->createOrder('90002', '90001')->getUuid();
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', sprintf('/orders/%s/%s', $previous, $page));
+        self::assertResponseRedirects('http://localhost/orders');
+
+        $this->client->request('GET', sprintf('/orders/%s', $previous));
+        self::assertResponseIsSuccessful();
+
+        $this->client->request('GET', sprintf('/orders/%s/%s', $current, $page));
+        self::assertResponseIsSuccessful();
     }
 
     /**
