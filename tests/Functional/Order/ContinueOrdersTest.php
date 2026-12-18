@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Tests\Functional\Order;
+
+use App\Entity\Order;
+use App\Entity\User;
+use App\Order\Continuation\ContinueOrderMessage;
+use App\Order\Continuation\ContinueOrderMessageHandler;
+use App\Settings\OrderSettings;
+use App\Tests\Functional\FunctionalTestCase;
+use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+class ContinueOrdersTest extends FunctionalTestCase {
+
+    /**
+     * Siblings with a ticket count, regardless of whether their order was placed or continued before.
+     */
+    public function testSiblingsWithOrderOfTheirOwnAreKept(): void {
+        $erik = $this->createOrder('90001', '90002', '-1 year')->getId();
+        $lena = $this->createOrder('90002', '90001', '-1 year')->getId();
+
+        $this->continueOrder($erik);
+        $this->continueOrder($lena);
+
+        $erikOrder = $this->findNewOrder('Erik');
+        $this->assertSame([ 'Lena' ], array_values($erikOrder->getSiblings()->map(fn($sibling) => $sibling->getFirstname())->toArray()));
+        $this->assertSame('1. Kind', $erikOrder->getTicket()->getName());
+
+        $lenaOrder = $this->findNewOrder('Lena');
+        $this->assertSame([ 'Erik' ], array_values($lenaOrder->getSiblings()->map(fn($sibling) => $sibling->getFirstname())->toArray()));
+        $this->assertSame('2. Kind', $lenaOrder->getTicket()->getName());
+    }
+
+    /**
+     * @return iterable<string, bool[]>
+     */
+    public static function siblingHasOrder(): iterable {
+        yield 'without order' => [ false ];
+        yield 'with order' => [ true ];
+    }
+
+    /**
+     * Only students assigned to the parents may be listed in their order.
+     */
+    #[DataProvider('siblingHasOrder')]
+    public function testSiblingsNoLongerAssignedToParentsAreRemoved(bool $siblingHasOrder): void {
+        $id = $this->createOrder('90001', '90002', '-1 year')->getId();
+        if($siblingHasOrder) {
+            $this->createOrder('90002', null);
+        }
+        $this->em()->getRepository(User::class)->findOneBy([ 'username' => 'eltern@example.com' ])->removeAssociatedBorrower($this->findStudent('90002'));
+        $this->em()->flush();
+
+        $this->continueOrder($id);
+
+        $this->assertCount(0, $this->findNewOrder('Erik')->getSiblings());
+    }
+
+    /**
+     * Siblings without a ticket do not count, so they are removed if they cannot get one.
+     */
+    public function testSiblingsWhoCannotGetTicketAreRemoved(): void {
+        $id = $this->createOrder('90001', '90002', '-1 year')->getId();
+        $this->findStudent('90002')->setConfirmedDistanceToSchool(1.0);
+        $this->em()->flush();
+
+        $settingsManager = self::getContainer()->get(SettingsManagerInterface::class);
+        $settingsManager->get(OrderSettings::class)->minimumDistanceSekI = 3.5;
+        $settingsManager->save();
+
+        $this->continueOrder($id);
+
+        $this->assertCount(0, $this->findNewOrder('Erik')->getSiblings());
+    }
+
+    private function continueOrder(int $id): void {
+        self::getContainer()->get(ContinueOrderMessageHandler::class)(new ContinueOrderMessage($id, [ ]));
+        $this->em()->clear();
+    }
+
+    private function findNewOrder(string $firstname): Order {
+        return $this->em()->getRepository(Order::class)->findOneBy([ 'firstname' => $firstname ], [ 'id' => 'DESC' ]);
+    }
+}

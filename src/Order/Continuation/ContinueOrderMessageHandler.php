@@ -65,14 +65,26 @@ readonly class ContinueOrderMessageHandler {
         $this->orderFiller->applyFromOtherOrder($newOrder, $oldOrder);
         $newOrder->setConfirmations($oldOrder->getConfirmations());
 
-        // We now have to check the students...
+        // Only siblings assigned to the user may be listed, and only siblings with a ticket count. A sibling with an order
+        // of its own has one already, others must still be allowed to get one.
         $toDelete = [ ];
         foreach($newOrder->getSiblings() as $sibling) {
             if($sibling->getStudentAtSchool() === null) {
                 continue;
             }
 
-            if($this->accessDecisionManager->decide($token, [ OrderVoter::PLACE ], $sibling->getStudentAtSchool()) !== true) {
+            if(!$user->getAssociatedStudents()->contains($sibling->getStudentAtSchool())) {
+                $toDelete[] = $sibling;
+                continue;
+            }
+
+            $siblingOrder = $this->orderRepository->findForStudentInRange(
+                $sibling->getStudentAtSchool(),
+                $this->orderSettings->windowStart,
+                $this->orderSettings->windowEnd
+            );
+
+            if($siblingOrder === null && $this->accessDecisionManager->decide($token, [ OrderVoter::PLACE ], $sibling->getStudentAtSchool()) !== true) {
                 $toDelete[] = $sibling;
             }
         }
