@@ -3,6 +3,7 @@
 dh_auditor:
     enabled: '%env(bool:AUDIT_ENABLED)%'
     timezone: 'Europe/Berlin'
+    security_provider: App\Audit\AuditSecurityProvider
     providers:
         doctrine:
             viewer: true

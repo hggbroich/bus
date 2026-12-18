@@ -2,8 +2,15 @@
 
 namespace App\Tests\Functional\Audit;
 
+use App\Audit\AuditSecurityProvider;
 use App\Entity\Order;
+use App\Order\Continuation\ContinueOrderMessage;
 use App\Tests\Functional\FunctionalTestCase;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 
 class AuditLogTest extends FunctionalTestCase {
 
@@ -17,6 +24,7 @@ class AuditLogTest extends FunctionalTestCase {
         $diffs = json_decode($entry['diffs'], true);
         $this->assertSame('+4924057654321', $diffs['depositorPhoneNumber']['new']);
         $this->assertSame('eltern@example.com', $entry['blame_user']);
+        $this->assertSame(AuditSecurityProvider::Parents, $entry['blame_user_firewall']);
     }
 
     /**
@@ -44,6 +52,34 @@ class AuditLogTest extends FunctionalTestCase {
         $entry = $this->fetchAuditRows('student_sibling_audit', $siblingId, 'update')[0];
         $this->assertSame('Lena Marie', json_decode($entry['diffs'], true)['firstname']['new']);
         $this->assertSame('admin@example.com', $entry['blame_user']);
+        $this->assertSame(AuditSecurityProvider::Admin, $entry['blame_user_firewall']);
+    }
+
+    /**
+     * Continuing orders runs in the background, which is recorded with the name of the process.
+     */
+    public function testContinuedOrderIsRecordedWithNameOfProcess(): void {
+        $id = $this->createOrder(createdAt: '-1 year')->getId();
+
+        self::getContainer()->get(MessageBusInterface::class)->dispatch(new Envelope(new ContinueOrderMessage($id, [ ]), [ new ReceivedStamp('async') ]));
+
+        $newId = $this->em()->getRepository(Order::class)->findOneBy([ 'firstname' => 'Erik' ], [ 'id' => 'DESC' ])->getId();
+        $this->assertNotSame($id, $newId);
+        $this->assertSame('ContinueOrderMessage', $this->fetchAuditRows('order_audit', $newId, 'insert')[0]['blame_user_firewall']);
+    }
+
+    public function testChangeWithoutRequestIsRecordedAsConsole(): void {
+        $student = $this->findStudent('90001');
+        $student->setFirstname('Erich');
+        $this->em()->flush();
+
+        $this->assertSame(AuditSecurityProvider::Console, $this->fetchAuditRows('student_audit', $student->getId(), 'update')[0]['blame_user_firewall']);
+    }
+
+    public function testChangeThroughApiIsRecordedAsApi(): void {
+        self::getContainer()->get(RequestStack::class)->push(Request::create('/api/orders', server: [ 'REMOTE_ADDR' => '192.0.2.1' ]));
+
+        $this->assertSame([ '192.0.2.1', AuditSecurityProvider::Api ], self::getContainer()->get(AuditSecurityProvider::class)());
     }
 
     /**
@@ -91,6 +127,7 @@ class AuditLogTest extends FunctionalTestCase {
         $this->client->request('GET', sprintf('/admin/audit/App-Entity-Order/%d', $id));
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', '+4924057654321');
+        self::assertSelectorTextContains('body', 'Herkunft: Elternseiten');
     }
 
     /**
