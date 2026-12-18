@@ -113,6 +113,37 @@ class OrderPagesTest extends FunctionalTestCase {
         $this->assertSame([ (string)$school->getId() ], $selected);
     }
 
+    /**
+     * A student listed in an order of a sibling from their former school is not their own sibling.
+     */
+    public function testFormerSiblingAtOtherSchoolIsNotListedAsOwnSibling(): void {
+        $id = $this->createOrder('90001', null)->getId();
+        $this->addAsSiblingAtOtherSchool($id, '90002');
+
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90002')->getUuid()));
+        self::assertResponseIsSuccessful();
+
+        $siblings = $crawler->filter('input[name^="order[siblings]"][name$="[firstname]"]')->each(fn($input) => $input->attr('value'));
+        $this->assertSame([ 'Erik' ], $siblings);
+    }
+
+    /**
+     * A sibling who moved from another school to this one is listed once, as the ticket depends on the number of
+     * siblings.
+     */
+    public function testFormerSiblingAtOtherSchoolIsListedOnce(): void {
+        $id = $this->createOrder('90001', null, '-1 year')->getId();
+        $this->addAsSiblingAtOtherSchool($id, '90002');
+
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));
+        self::assertResponseIsSuccessful();
+
+        $siblings = $crawler->filter('input[name^="order[siblings]"][name$="[firstname]"]')->each(fn($input) => $input->attr('value'));
+        $this->assertSame([ 'Lena' ], $siblings);
+    }
+
     public function testInvalidIbanIsReported(): void {
         $id = $this->createOrder()->getId();
 

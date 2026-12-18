@@ -133,6 +133,20 @@ class StudentSibling implements Stringable {
 
     }
 
+    /**
+     * A sibling who moves from another school to this one is still listed by name and birthday in earlier orders, so
+     * these identify the student as well.
+     */
+    public function refersTo(Student $student): bool {
+        if($this->studentAtSchool !== null) {
+            return $this->studentAtSchool->getId() === $student->getId();
+        }
+
+        return mb_strtolower(trim((string)$this->firstname)) === mb_strtolower(trim((string)$student->getFirstname()))
+            && mb_strtolower(trim((string)$this->lastname)) === mb_strtolower(trim((string)$student->getLastname()))
+            && $this->birthday?->format('Y-m-d') === $student->getBirthday()?->format('Y-m-d');
+    }
+
     #[Override]
     public function __toString(): string {
         return sprintf('%s, %s (%s) [%s]', $this->getLastname(), $this->getFirstname(), $this->getBirthday()?->format('d.m.Y'), $this->getSchool());
