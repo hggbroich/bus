@@ -3,14 +3,24 @@
 namespace App\Doctrine;
 
 use App\Entity\Order;
+use App\Entity\StudentSibling;
 use App\FareLevel\FareLevelSetter;
 use App\Ticket\TicketManager;
-use Doctrine\Bundle\DoctrineBundle\Attribute\AsEntityListener;
-use Doctrine\ORM\Event\PreFlushEventArgs;
+use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
+use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Events;
+use Doctrine\ORM\UnitOfWork;
 
-#[AsEntityListener(event: Events::preFlush, entity: Order::class)]
+/**
+ * Ticket and fare level stay as ordered. They are assigned again only if data they depend on changes: the student, the
+ * first name, the birthday, the city or the siblings. The first name orders siblings born on the same day. Otherwise
+ * changed settings, such as the effective date of the next school year, would change running orders, for example when
+ * only the account of an order changes.
+ */
+#[AsDoctrineListener(event: Events::onFlush)]
 readonly class OrderPlacedEventSubscriber {
+
+    private const array TicketAndFareLevelFields = [ 'student', 'firstname', 'birthday', 'city' ];
 
     public function __construct(
         private TicketManager $ticketManager,
@@ -19,9 +29,40 @@ readonly class OrderPlacedEventSubscriber {
 
     }
 
-    public function preFlush(Order $order, PreFlushEventArgs $args): void {
-        $this->ticketManager->assignTicket($order);
-        $this->fareLevelSetter->setFareLevel($order);
+    public function onFlush(OnFlushEventArgs $eventArgs): void {
+        $em = $eventArgs->getObjectManager();
+        $uow = $em->getUnitOfWork();
+
+        foreach($this->getChangedOrders($uow) as $order) {
+            $this->ticketManager->assignTicket($order);
+            $this->fareLevelSetter->setFareLevel($order);
+            $uow->recomputeSingleEntityChangeSet($em->getClassMetadata(Order::class), $order);
+        }
+    }
+
+    /**
+     * @return Order[]
+     */
+    private function getChangedOrders(UnitOfWork $uow): array {
+        $orders = [ ];
+
+        foreach([...$uow->getScheduledEntityInsertions(), ...$uow->getScheduledEntityUpdates(), ...$uow->getScheduledEntityDeletions()] as $entity) {
+            $order = match(true) {
+                $entity instanceof Order && $this->needsNewTicketAndFareLevel($uow, $entity) => $entity,
+                $entity instanceof StudentSibling => $entity->getOrder(),
+                default => null
+            };
+
+            if($order !== null && !$uow->isScheduledForDelete($order)) {
+                $orders[spl_object_id($order)] = $order;
+            }
+        }
+
+        return array_values($orders);
+    }
+
+    private function needsNewTicketAndFareLevel(UnitOfWork $uow, Order $order): bool {
+        return $uow->isScheduledForInsert($order)
+            || count(array_intersect(self::TicketAndFareLevelFields, array_keys($uow->getEntityChangeSet($order)))) > 0;
     }
 }
-

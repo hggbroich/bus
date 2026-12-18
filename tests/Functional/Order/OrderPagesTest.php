@@ -100,6 +100,35 @@ class OrderPagesTest extends FunctionalTestCase {
         self::assertSelectorTextContains('body', self::IBAN_PREVIEW);
     }
 
+    /**
+     * Ticket and fare level stay as ordered, unless data they depend on changes.
+     */
+    public function testEditingIbanKeepsTicketAndFareLevel(): void {
+        $id = $this->createOrder()->getId();
+        $this->assignOtherTicketAndFareLevel($id);
+        $row = $this->fetchOrderRow($id);
+
+        $this->submitEditForm($id, [ 'order[iban]' => self::OTHER_IBAN ]);
+        self::assertResponseRedirects();
+
+        $changedRow = $this->fetchOrderRow($id);
+        $this->assertSame(self::OTHER_IBAN, $this->decrypt($changedRow['encrypted_iban']));
+        $this->assertSame($row['ticket_id'], $changedRow['ticket_id']);
+        $this->assertSame($row['fare_level_id'], $changedRow['fare_level_id']);
+    }
+
+    public function testEditingOrderAfterMovingChangesFareLevel(): void {
+        $id = $this->createOrder()->getId();
+        $this->findStudent('90001')->setPlz(52477)->setCity('Alsdorf');
+        $this->em()->flush();
+
+        $this->submitEditForm($id, [ ]);
+        self::assertResponseRedirects();
+
+        $this->em()->clear();
+        $this->assertSame('Alsdorf', $this->em()->find(Order::class, $id)->getFareLevel()->getCity());
+    }
+
     public function testEditOrderWithNewIban(): void {
         $id = $this->createOrder()->getId();
 

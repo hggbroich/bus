@@ -149,7 +149,7 @@ class OrderType extends AbstractType {
             });
 
         $builder
-            // Fare level must be set here so validation does not fail
+            // Fare level must be set here so validation does not fail. Existing orders keep theirs, it changes with the city only (see OrderPlacedEventSubscriber)
             ->addEventListener(FormEvents::POST_SET_DATA, function (FormEvent $event) {
                 $order = $event->getData();
 
@@ -161,7 +161,9 @@ class OrderType extends AbstractType {
                     return;
                 }
 
-                $this->fareLevelSetter->setFareLevel($order);
+                if($order->getId() === null) {
+                    $this->fareLevelSetter->setFareLevel($order);
+                }
 
                 foreach($order->getSiblings() as $sibling) {
                     if($sibling->getStudentAtSchool() === null || $this->orderSettings->school === null) {
