@@ -28,6 +28,22 @@ $ php bin/console doctrine:migrations:migrate --no-interaction
 
 Nun im SSO den entsprechenden Benutzern die Rechte zuweisen.
 
+## Protokoll
+
+Das Protokoll zeichnet Änderungen an Bestellungen, Schülern und Stammdaten auf. Administratoren sehen es unter
+„Protokoll“. Zwei Einstellungen in der `.env.local` steuern es:
+
+- `AUDIT_ENABLED` schaltet das Protokoll ein (`true`) oder aus (`false`).
+- `AUDIT_RETENTION_DAYS` legt fest, nach wie vielen Tagen Einträge gelöscht werden. Bei `0` bleiben alle Einträge
+  erhalten. Das Protokoll enthält personenbezogene Daten, daher für den Betrieb eine Dauer festlegen, die zu den
+  Löschfristen der Schule passt.
+
+Das Löschen läuft täglich mit den übrigen geplanten Aufgaben. Von Hand geht es mit:
+
+```bash
+$ php bin/console app:audit:cleanup
+```
+
 
 ## Tests
 
