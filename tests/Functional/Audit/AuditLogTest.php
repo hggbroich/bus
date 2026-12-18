@@ -102,21 +102,42 @@ class AuditLogTest extends FunctionalTestCase {
         $this->assertCount(1, $this->fetchAuditRows('order_audit', $id, 'insert'));
         $this->assertCount(2, $this->fetchAuditRows('order_audit', $id, 'update'));
 
-        $log = $this->fetchWholeLog();
+        [ $fields, $values ] = $this->readWholeLog();
+        $this->assertContains('depositorEmail', $fields, 'The log is read with its fields.');
+        $this->assertNotContains('iban', $fields);
+        $this->assertNotContains('encryptedIban', $fields);
+
+        $values = implode("\n", $values);
         foreach([ self::IBAN, self::OTHER_IBAN ] as $iban) {
-            $this->assertStringNotContainsString(substr($iban, 4), $log);
+            $this->assertStringNotContainsString(substr($iban, 4), $values);
         }
         foreach([ self::IBAN_PREVIEW, self::OTHER_IBAN_PREVIEW, ...$encryptedIbans ] as $value) {
-            $this->assertStringNotContainsString(json_encode($value), $log);
+            $this->assertStringNotContainsString($value, $values);
         }
-        $this->assertStringNotContainsString('"iban"', $log);
-        $this->assertStringNotContainsString('"encryptedIban"', $log);
     }
 
     public function testApiTokenIsNeverRecorded(): void {
-        $this->assertStringNotContainsString(self::API_TOKEN, $this->fetchWholeLog());
-        $this->assertStringNotContainsString(hash('sha256', self::API_TOKEN), $this->fetchWholeLog());
+        [ $fields, $values ] = $this->readWholeLog();
+
+        $this->assertNotContains('accessTokenHash', $fields);
+        $this->assertStringNotContainsString(self::API_TOKEN, implode("\n", $values));
+        $this->assertStringNotContainsString(hash('sha256', self::API_TOKEN), implode("\n", $values));
         $this->assertNotEmpty($this->em()->getConnection()->fetchAllAssociative('SELECT * FROM api_access_token_audit'), 'The token itself is recorded.');
+    }
+
+    /**
+     * The log is written when the transaction of the change is committed, so a change rolled back leaves no entry.
+     */
+    public function testRolledBackChangeIsNotRecorded(): void {
+        $id = $this->createOrder()->getId();
+        $connection = $this->em()->getConnection();
+
+        $connection->beginTransaction();
+        $this->em()->find(Order::class, $id)->setDepositorFirstname('Erwin');
+        $this->em()->flush();
+        $connection->rollBack();
+
+        $this->assertCount(0, $this->fetchAuditRows('order_audit', $id, 'update'));
     }
 
     public function testEntriesAreShown(): void {
@@ -153,14 +174,48 @@ class AuditLogTest extends FunctionalTestCase {
         return array_values(array_filter($rows, fn(array $row): bool => $type === null || $row['type'] === $type));
     }
 
-    private function fetchWholeLog(): string {
+    /**
+     * The recorded changes are stored as JSON, so they are decoded to find each field and value as recorded.
+     *
+     * @return array{0: string[], 1: string[]} names of the recorded fields and all values of the log
+     */
+    private function readWholeLog(): array {
         $connection = $this->em()->getConnection();
-        $log = '';
+        $fields = [ ];
+        $values = [ ];
 
         foreach($connection->fetchFirstColumn("SHOW TABLES LIKE '%\\_audit'") as $table) {
-            $log .= json_encode($connection->fetchAllAssociative(sprintf('SELECT * FROM `%s`', $table)));
+            foreach($connection->fetchAllAssociative(sprintf('SELECT * FROM `%s`', $table)) as $row) {
+                foreach($row as $value) {
+                    $decoded = is_string($value) ? json_decode($value, true) : null;
+
+                    if(is_array($decoded)) {
+                        $this->collect($decoded, $fields, $values);
+                    } elseif($value !== null) {
+                        $values[] = (string)$value;
+                    }
+                }
+            }
         }
 
-        return $log;
+        return [ array_values(array_unique($fields)), $values ];
+    }
+
+    /**
+     * @param string[] $fields
+     * @param string[] $values
+     */
+    private function collect(array $data, array &$fields, array &$values): void {
+        foreach($data as $key => $value) {
+            if(is_string($key)) {
+                $fields[] = $key;
+            }
+
+            if(is_array($value)) {
+                $this->collect($value, $fields, $values);
+            } elseif($value !== null) {
+                $values[] = (string)$value;
+            }
+        }
     }
 }
