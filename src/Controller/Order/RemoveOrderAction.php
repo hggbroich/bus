@@ -3,6 +3,7 @@
 namespace App\Controller\Order;
 
 use App\Entity\Order;
+use App\Order\SiblingOrderUpdater;
 use App\Repository\OrderRepositoryInterface;
 use App\Security\Voter\OrderVoter;
 use SchulIT\CommonBundle\Form\ConfirmType;
@@ -22,7 +23,8 @@ class RemoveOrderAction extends AbstractController {
     public function __invoke(
         #[MapEntity(mapping: ['uuid' => 'uuid'])] Order $order,
         Request $request,
-        OrderRepositoryInterface $orderRepository
+        OrderRepositoryInterface $orderRepository,
+        SiblingOrderUpdater $siblingOrderUpdater
     ): Response {
         $this->denyAccessUnlessGranted(OrderVoter::REMOVE, $order);
 
@@ -37,6 +39,7 @@ class RemoveOrderAction extends AbstractController {
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
+            $siblingOrderUpdater->removeFromOrdersOfSiblings($order);
             $orderRepository->remove($order);
             $this->addFlash('success', 'orders.remove.success');
 

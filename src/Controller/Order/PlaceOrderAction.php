@@ -52,6 +52,7 @@ class PlaceOrderAction extends AbstractController {
         $this->orderFiller->copyConfirmations($order);
         $this->addSiblings($order, $user, $this->orderSettings->school);
         $orderDataWasTakenFrom = $this->addRecentOrSiblingData($order, $user);
+        $previousSiblings = $this->siblingOrderUpdater->getSiblingsAtSchool($order);
 
         $form = $this->createForm(OrderType::class, $order, [
             'exclude_student' => $student,
@@ -60,7 +61,7 @@ class PlaceOrderAction extends AbstractController {
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $this->siblingOrderUpdater->addToOrdersOfSiblings($order, $user->getUserIdentifier());
+            $this->siblingOrderUpdater->updateOrdersOfSiblings($order, $user->getUserIdentifier(), $previousSiblings);
             $this->orderRepository->persist($order);
             $this->addFlash('success', 'orders.place.success');
 

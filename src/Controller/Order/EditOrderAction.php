@@ -45,7 +45,7 @@ class EditOrderAction extends AbstractController {
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $siblingOrderUpdater->addToOrdersOfSiblings($order, $order->getCreatedBy(), $previousSiblings);
+            $siblingOrderUpdater->updateOrdersOfSiblings($order, $order->getCreatedBy(), $previousSiblings);
             $orderRepository->persist($order);
             $this->addFlash('success', 'orders.edit.success');
 

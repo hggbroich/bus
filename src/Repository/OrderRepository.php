@@ -80,6 +80,19 @@ class OrderRepository extends AbstractRepository implements OrderRepositoryInter
     }
 
     #[Override]
+    public function findAllListingSibling(Student $student): array {
+        // The siblings are not selected, as the orders would hold only the one found otherwise.
+        return $this->em->createQueryBuilder()
+            ->select('o')
+            ->from(Order::class, 'o')
+            ->join('o.siblings', 's')
+            ->where('s.studentAtSchool = :student')
+            ->setParameter('student', $student)
+            ->getQuery()
+            ->getResult();
+    }
+
+    #[Override]
     public function findAllRange(DateTime $start, DateTime $end): array {
         return $this->em->createQueryBuilder()
             ->select(['o', 's', 't', 'l', 'c'])
