@@ -2,6 +2,8 @@
 
 namespace App\Tests\Functional\Api;
 
+use App\Api\Checksum;
+use App\Entity\Order;
 use App\Entity\PaymentInterval;
 use App\Entity\School;
 use App\Entity\Stop;
@@ -73,8 +75,15 @@ abstract class ApiTestCase extends FunctionalTestCase {
             'createdAt' => $this->expectedDate($student->getCreatedAt()->format('Y-m-d H:i:s')),
             'createdBy' => 'tests',
             'updatedAt' => $this->expectedDate($student->getUpdatedAt()->format('Y-m-d H:i:s')),
-            'updatedBy' => null
+            'updatedBy' => null,
+            'checksum' => $this->checksum($student)
         ];
+    }
+
+    protected function checksum(Order|Student $entity): string {
+        $checksum = self::getContainer()->get(Checksum::class);
+
+        return $entity instanceof Order ? $checksum->forOrder($entity) : $checksum->forStudent($entity);
     }
 
     /**
