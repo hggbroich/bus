@@ -455,6 +455,7 @@ class OrderCrudController extends AbstractCrudController
     public function continueOrders(Request $request, ContinueOrderManager $continueOrderManager): Response {
         $continueRequest = new ContinueOrdersRequest();
         $continueRequest->schoolYear = $this->orderSettings->schoolYear;
+        $continueRequest->shownSchoolYear = $this->orderSettings->schoolYear;
         $form = $this->createForm(ContinueOrdersType::class, $continueRequest);
         $form->handleRequest($request);
 

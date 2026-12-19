@@ -25,4 +25,11 @@ class ContinueOrdersRequest {
      */
     #[Assert\NotNull(message: 'Bitte zuerst das Bestellschuljahr in den Einstellungen festlegen.')]
     public int|null $schoolYear = null;
+
+    /**
+     * The school year shown when the page was opened. The settings may change before the form is sent, and the
+     * continuation must not start for a school year nobody saw.
+     */
+    #[Assert\EqualTo(propertyPath: 'schoolYear', message: 'Das Bestellschuljahr wurde inzwischen geändert. Bitte die Seite neu aufrufen.')]
+    public int|null $shownSchoolYear = null;
 }

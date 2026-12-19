@@ -3,8 +3,10 @@
 namespace App\Order\Continuation;
 
 use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\CallbackTransformer;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\Extension\Core\Type\DateType;
+use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 
@@ -30,6 +32,12 @@ class ContinueOrdersType extends AbstractType {
                 ],
                 'label' => 'Zu ignorierende Klassen',
                 'help' => '(Optional.) Bestellungen von Schülerinnen und Schülern dieser Klasse werden nicht fortgeschrieben.'
-            ]);
+            ])
+            ->add('shownSchoolYear', HiddenType::class);
+
+        $builder->get('shownSchoolYear')->addModelTransformer(new CallbackTransformer(
+            fn(int|null $schoolYear): string => $schoolYear === null ? '' : (string)$schoolYear,
+            fn(string|null $schoolYear): int|null => $schoolYear === null || $schoolYear === '' ? null : (int)$schoolYear
+        ));
     }
 }

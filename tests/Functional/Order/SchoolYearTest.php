@@ -84,6 +84,23 @@ class SchoolYearTest extends FunctionalTestCase {
         $this->assertSame(2027, $message->schoolYear);
     }
 
+    /**
+     * The continuation starts only for the school year shown when the page was opened.
+     */
+    public function testContinuationIsRefusedIfSchoolYearChangedMeanwhile(): void {
+        $this->createOrder('90001', null, '-1 year');
+        $this->setSchoolYear(2027);
+
+        $this->login('admin@example.com');
+        $crawler = $this->client->request('GET', '/admin/order/continue');
+        $this->setSchoolYear(2028);
+        $this->submitContinueForm($crawler);
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('body', 'Das Bestellschuljahr wurde inzwischen geändert. Bitte die Seite neu aufrufen.');
+        $this->assertSame(0, $this->em()->getConnection()->fetchOne('SELECT COUNT(*) FROM messenger_messages'));
+    }
+
     public function testContinuationNeedsSchoolYear(): void {
         $this->createOrder('90001', null, '-1 year');
         $this->setSchoolYear(null);
