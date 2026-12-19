@@ -12,6 +12,7 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Misd\PhoneNumberBundle\Validator\Constraints\PhoneNumber;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Serializer\Attribute\Ignore;
 use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -23,6 +24,8 @@ use Stringable;
 #[Auditable]
 #[ORM\Entity]
 #[ORM\Table(name: '`order`')]
+#[ORM\UniqueConstraint(columns: [ 'student_id', 'school_year' ])]
+#[UniqueEntity(fields: [ 'student', 'schoolYear' ], message: 'Für dieses Kind gibt es in diesem Schuljahr bereits eine Bestellung.', errorPath: 'schoolYear')]
 class Order implements Stringable {
 
     use IdTrait;
