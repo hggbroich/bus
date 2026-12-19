@@ -26,6 +26,7 @@ use App\Ticket\TicketManager;
 use DateTime;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Event\PreUpdateEventArgs;
 use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
 use LogicException;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -317,5 +318,19 @@ abstract class FunctionalTestCase extends WebTestCase {
      */
     protected function fetchOrderRow(int $id): array {
         return $this->em()->getConnection()->fetchAssociative('SELECT * FROM `order` WHERE id = ?', [ $id ]);
+    }
+
+    /**
+     * Ends the transaction as the database does when two changes block each other.
+     */
+    protected function createDeadlockListener(): object {
+        return new class {
+
+            public function preUpdate(PreUpdateEventArgs $eventArgs): void {
+                $connection = $eventArgs->getObjectManager()->getConnection();
+                $connection->executeStatement('ROLLBACK');
+                $connection->executeStatement("SIGNAL SQLSTATE '40001' SET MYSQL_ERRNO = 1213");
+            }
+        };
     }
 }

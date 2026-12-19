@@ -7,7 +7,7 @@ use Symfony\Component\Serializer\Encoder\JsonEncode;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 
 /**
- * Siblings refer back to their order. All actions share the context, so each returns an order the same way,
+ * Siblings refer back to their order. Reading and writing share the context, so both return an order the same way,
  * down to whole numbers like a distance of 0 or 5.
  */
 class OrderSerializationContext {
