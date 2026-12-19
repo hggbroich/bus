@@ -18,9 +18,11 @@ use App\Entity\StudentSibling;
 use App\Entity\Ticket;
 use App\Entity\TicketPaymentInterval;
 use App\Entity\User;
+use App\FareLevel\FareLevelSetter;
 use App\Settings\AppSettings;
 use App\Settings\OrderSettings;
 use App\Tests\Fixtures\EncryptionKeys;
+use App\Ticket\TicketManager;
 use DateTime;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
@@ -225,6 +227,11 @@ abstract class FunctionalTestCase extends WebTestCase {
                     ->setBirthday($sibling->getBirthday())
             );
         }
+
+        // The portal calculates ticket and fare level only for the school year parents order for. For other school years
+        // the school chooses them, and the calculated values stand in for that choice.
+        self::getContainer()->get(TicketManager::class)->assignTicket($order);
+        self::getContainer()->get(FareLevelSetter::class)->setFareLevel($order);
 
         $order->setCreatedAt(new DateTime($createdAt));
         $order->setCreatedBy('eltern@example.com');
