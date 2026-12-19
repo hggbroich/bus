@@ -37,7 +37,7 @@ readonly class Exporter {
         $csv->insertOne($headers);
 
         foreach($this->studentRepository->findAllByStatus($request->status) as $student) {
-            $order = $this->orderRepository->findForStudentInRange($student, $request->startDate, $request->endDate);
+            $order = $this->orderRepository->findForStudentInSchoolYear($student, $request->schoolYear);
 
             $csv->insertOne([
                 $student->getExternalId(),

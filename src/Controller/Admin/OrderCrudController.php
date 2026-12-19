@@ -392,6 +392,7 @@ class OrderCrudController extends AbstractCrudController
     #[AdminRoute('/export/bezreg')]
     public function exportBezReg(BezRegExporter $exporter, Request $request): BinaryFileResponse|Response {
         $exportRequest = new BezRegExportRequest();
+        $exportRequest->schoolYear = $this->orderSettings->schoolYear;
         $form = $this->createForm(BezRegExportRequestType::class, $exportRequest);
         $form->handleRequest($request);
 

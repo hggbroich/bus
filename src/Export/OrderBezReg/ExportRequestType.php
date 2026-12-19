@@ -3,7 +3,7 @@
 namespace App\Export\OrderBezReg;
 
 use Symfony\Component\Form\AbstractType;
-use Symfony\Component\Form\Extension\Core\Type\DateType;
+use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 
@@ -17,13 +17,9 @@ class ExportRequestType extends AbstractType {
                 'label' => 'Status',
                 'help' => 'Nur Schülerinnen und Schüler mit diesem Status werden beim Export berücksichtigt. Keine Mehrfachauswahl möglich.'
             ])
-            ->add('startDate', DateType::class, [
-                'label' => 'Start-Datum',
-                'help' => 'Es werden nur Bestellungen berücksichtigt, die in diesem Zeitraum getätigt wurden.'
-            ])
-            ->add('endDate', DateType::class, [
-                'label' => 'End-Datum',
-                'help' => 'Es werden nur Bestellungen berücksichtigt, die in diesem Zeitraum getätigt wurden.'
+            ->add('schoolYear', IntegerType::class, [
+                'label' => 'Schuljahr',
+                'help' => 'Es werden nur Bestellungen dieses Schuljahrs berücksichtigt. Anzugeben ist das erste Jahr, also 2026 für das Schuljahr 2026/27.'
             ]);
     }
 }

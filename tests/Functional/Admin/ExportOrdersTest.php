@@ -57,6 +57,20 @@ class ExportOrdersTest extends FunctionalTestCase {
     }
 
     /**
+     * Only the order of the chosen school year counts, even if an order of another school year was placed at the same
+     * time.
+     */
+    public function testDistrictGovernmentTakesOrderOfSchoolYear(): void {
+        $this->createOrder(schoolYear: 2025);
+
+        $csv = $this->submitExportForm('/admin/order/export/bezreg', [ 'export_request[status]' => '2' ]);
+        $this->assertSame('90001;6.2;5.1;"Würselen Markt";false;;"Testgymnasium Alsdorf";990002', $csv[1]);
+
+        $csv = $this->submitExportForm('/admin/order/export/bezreg', [ 'export_request[status]' => '2', 'export_request[schoolYear]' => '2025' ]);
+        $this->assertSame('90001;6.2;5.1;"Würselen Markt";false;"1. Kind";"Testgymnasium Alsdorf";990002', $csv[1]);
+    }
+
+    /**
      * @param array<string, string> $values
      * @return string[]
      */
@@ -64,11 +78,14 @@ class ExportOrdersTest extends FunctionalTestCase {
         $this->login('admin@example.com');
         $crawler = $this->client->request('GET', $uri);
 
-        $this->client->submit($crawler->filter('form[name="export_request"]')->form([
-            ...$values,
-            'export_request[startDate]' => date('Y-m-d', strtotime('-1 day')),
-            'export_request[endDate]' => date('Y-m-d', strtotime('+1 day'))
-        ]));
+        $form = $crawler->filter('form[name="export_request"]')->form($values);
+        if($form->has('export_request[startDate]')) {
+            $form->setValues([
+                'export_request[startDate]' => date('Y-m-d', strtotime('-1 day')),
+                'export_request[endDate]' => date('Y-m-d', strtotime('+1 day'))
+            ]);
+        }
+        $this->client->submit($form);
 
         self::assertResponseIsSuccessful();
         self::assertResponseHeaderSame('Content-Type', 'text/csv; charset=UTF-8');

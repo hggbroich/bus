@@ -15,14 +15,6 @@ interface OrderRepositoryInterface {
      */
     public function findAllForStudentsPaginated(array $students, PaginationQuery $paginationQuery): PaginatedResult;
 
-    /**
-     * @param Student $student
-     * @param DateTime $start
-     * @param DateTime $end
-     * @return Order|null
-     */
-    public function findForStudentInRange(Student $student, DateTime $start, DateTime $end): ?Order;
-
     public function findForStudentInSchoolYear(Student $student, int $schoolYear): ?Order;
 
     public function findMostRecentForStudent(Student $student): ?Order;
