@@ -20,7 +20,7 @@ readonly class ContinueOrderManager {
         );
 
         foreach($orders as $order) {
-            $message = new ContinueOrderMessage($order->getId(), $request->excludeGrades);
+            $message = new ContinueOrderMessage($order->getId(), $request->excludeGrades, $request->schoolYear);
             $this->messageBus->dispatch($message);
         }
 

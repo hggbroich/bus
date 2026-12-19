@@ -126,6 +126,7 @@ abstract class FunctionalTestCase extends WebTestCase {
         $orderSettings = $settingsManager->get(OrderSettings::class);
         $orderSettings->school = $school;
         $orderSettings->requiredStatusForOrder = [ '2' ];
+        $orderSettings->schoolYear = 2026;
         $orderSettings->windowStart = new DateTime('today')->modify('-30 days');
         $orderSettings->windowEnd = new DateTime('today')->modify('+30 days');
         $orderSettings->effectiveDate = new DateTime('2026-08-01');
@@ -188,6 +189,7 @@ abstract class FunctionalTestCase extends WebTestCase {
 
         $order = new Order()
             ->setStudent($student)
+            ->setSchoolYear(2026)
             ->setFirstname($student->getFirstname())
             ->setLastname($student->getLastname())
             ->setBirthday($student->getBirthday())

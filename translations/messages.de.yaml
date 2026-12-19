@@ -88,6 +88,9 @@ settings:
         school:
             label: Schule
             help: Legt die eigene Schule fest.
+        school_year:
+            label: Bestellschuljahr
+            help: Schuljahr, für das Eltern bestellen und Bestellungen fortgeschrieben werden. Anzugeben ist das erste Jahr, also 2027 für das Schuljahr 2027/28.
         window:
             start:
                 label: Beginn Bestellungs-Zeitfenster

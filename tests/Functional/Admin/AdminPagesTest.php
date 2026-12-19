@@ -407,12 +407,14 @@ class AdminPagesTest extends FunctionalTestCase {
 
     public function testSaveOrderSettings(): void {
         $this->submitSettings('orders', [
+            'form[schoolYear]' => '2027',
             'form[windowStart]' => '2026-05-01',
             'form[windowEnd]' => '2026-06-30',
             'form[minimumDistanceSekI]' => '3,5'
         ]);
 
         $settings = $this->getSettings(OrderSettings::class);
+        $this->assertSame(2027, $settings->schoolYear);
         $this->assertSame('2026-05-01', $settings->windowStart->format('Y-m-d'));
         $this->assertSame('2026-06-30', $settings->windowEnd->format('Y-m-d'));
         $this->assertSame(3.5, $settings->minimumDistanceSekI);

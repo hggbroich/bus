@@ -11,6 +11,7 @@ use App\Repository\OrderRepositoryInterface;
 use App\Repository\UserRepositoryInterface;
 use App\Security\Voter\OrderVoter;
 use App\Settings\OrderSettings;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Authorization\AccessDecisionManagerInterface;
@@ -24,9 +25,20 @@ readonly class ContinueOrderMessageHandler {
         private AccessDecisionManagerInterface $accessDecisionManager,
         private OrderSettings $orderSettings,
         private OrderFiller $orderFiller,
+        private LoggerInterface $logger
     ) { }
 
     public function __invoke(ContinueOrderMessage $message): void {
+        // Ticket and fare level are calculated with the current settings, which must therefore belong to the school year
+        // of the new order.
+        if($this->orderSettings->schoolYear !== $message->schoolYear) {
+            $this->logger->warning('Order {order} is not continued, as the settings no longer belong to the school year {schoolYear}.', [
+                'order' => $message->orderId,
+                'schoolYear' => $message->schoolYear
+            ]);
+            return;
+        }
+
         $oldOrder = $this->orderRepository->findOneById($message->orderId);
 
         if($oldOrder === null) { // Old order was (somehow) removed
@@ -64,6 +76,7 @@ readonly class ContinueOrderMessageHandler {
 
         $newOrder = new Order();
         $newOrder->setStudent($oldOrder->getStudent());
+        $newOrder->setSchoolYear($message->schoolYear);
         $this->orderFiller->copyProfileToOrder($newOrder, $oldOrder->getStudent());
         $this->addSiblingsListingStudent($newOrder, $user);
         $this->orderFiller->applyFromOtherOrder($newOrder, $oldOrder);

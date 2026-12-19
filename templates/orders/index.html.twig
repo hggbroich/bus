@@ -48,7 +48,7 @@
                 </div>
 
                 <div class="ms-auto mt-2 d-flex align-items-center">
-                    {% if settings.windowStart is null or settings.windowEnd is null %}
+                    {% if settings.windowStart is null or settings.windowEnd is null or settings.schoolYear is null %}
                         <span class="text-muted align-self-center">{{ 'orders.window.not_set'|trans }}</span>
                     {% else %}
                         <span class="text-muted align-self-center">{{ 'orders.window.info'|trans({'%start%': settings.windowStart|format_date, '%end%': settings.windowEnd|format_date}) }}</span>

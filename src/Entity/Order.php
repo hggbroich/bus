@@ -32,6 +32,15 @@ class Order implements Stringable {
     #[ORM\JoinColumn(onDelete: 'CASCADE')]
     private Student $student;
 
+    /**
+     * The first year of the school year the order is for, so 2026 stands for 2026/27. The order keeps it, as the
+     * settings move on to the next school year.
+     */
+    #[ORM\Column(type: Types::INTEGER)]
+    #[Assert\NotNull]
+    #[Assert\Range(min: 2000, max: 2099)]
+    private int|null $schoolYear = null;
+
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank]
     private string $firstname;
@@ -213,6 +222,15 @@ class Order implements Stringable {
 
     public function setStudent(Student $student): Order {
         $this->student = $student;
+        return $this;
+    }
+
+    public function getSchoolYear(): ?int {
+        return $this->schoolYear;
+    }
+
+    public function setSchoolYear(?int $schoolYear): Order {
+        $this->schoolYear = $schoolYear;
         return $this;
     }
 
@@ -606,6 +624,8 @@ class Order implements Stringable {
      */
     #[Override]
     public function __toString(): string {
-        return sprintf('%s, %s', $this->lastname ?? '', $this->firstname ?? '');
+        $schoolYear = $this->schoolYear === null ? '' : sprintf('%d/%02d', $this->schoolYear, ($this->schoolYear + 1) % 100);
+
+        return sprintf('%s, %s (%s)', $this->lastname ?? '', $this->firstname ?? '', $schoolYear);
     }
 }

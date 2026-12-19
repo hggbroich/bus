@@ -83,7 +83,7 @@ class OrderVoter extends Voter {
             return false;
         }
 
-        if($this->orderSettings->windowStart === null || $this->orderSettings->windowEnd === null) {
+        if($this->orderSettings->windowStart === null || $this->orderSettings->windowEnd === null || $this->orderSettings->schoolYear === null) {
             return false;
         }
 

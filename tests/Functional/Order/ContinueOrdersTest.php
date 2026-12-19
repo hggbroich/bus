@@ -220,7 +220,7 @@ class ContinueOrdersTest extends FunctionalTestCase {
         $this->em()->getConnection()->executeStatement('UPDATE setting SET data = REPLACE(data, ?, ?)', [ '"requiredStatusForOrder":["2"]', '"requiredStatusForOrder":["Aktive"]' ]);
         $this->em()->clear();
         self::getContainer()->get('services_resetter')->reset();
-        self::getContainer()->get(EventDispatcherInterface::class)->dispatch(new WorkerMessageReceivedEvent(new Envelope(new ContinueOrderMessage(0, [ ])), 'async'));
+        self::getContainer()->get(EventDispatcherInterface::class)->dispatch(new WorkerMessageReceivedEvent(new Envelope(new ContinueOrderMessage(0, [ ], 2026)), 'async'));
 
         $this->assertSame([ 'Aktive' ], $settings->requiredStatusForOrder);
     }
@@ -229,7 +229,7 @@ class ContinueOrdersTest extends FunctionalTestCase {
      * @param string[] $ignoreGrades
      */
     private function continueOrder(int $id, array $ignoreGrades = [ ]): void {
-        self::getContainer()->get(ContinueOrderMessageHandler::class)(new ContinueOrderMessage($id, $ignoreGrades));
+        self::getContainer()->get(ContinueOrderMessageHandler::class)(new ContinueOrderMessage($id, $ignoreGrades, 2026));
         $this->em()->clear();
     }
 

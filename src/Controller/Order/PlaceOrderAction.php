@@ -50,6 +50,7 @@ class PlaceOrderAction extends AbstractController {
             $order->setDepositorEmail($user->getEmail());
         }
         $order->setStudent($student);
+        $order->setSchoolYear($this->orderSettings->schoolYear);
         $this->orderFiller->copyProfileToOrder($order, $student);
         $this->orderFiller->copyConfirmations($order);
         $this->addSiblings($order, $user, $this->orderSettings->school);

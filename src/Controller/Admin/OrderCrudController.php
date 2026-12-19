@@ -23,6 +23,7 @@ use App\Order\Continuation\ContinueOrdersType;
 use App\Order\OrderFiller;
 use App\Order\SiblingOrderUpdater;
 use App\Repository\StudentRepositoryInterface;
+use App\Settings\OrderSettings;
 use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
@@ -63,6 +64,7 @@ class OrderCrudController extends AbstractCrudController
         private readonly OrderFiller $orderFiller,
         private readonly FareLevelSetter $fareLevelSetter,
         private readonly StudentRepositoryInterface $studentRepository,
+        private readonly OrderSettings $orderSettings,
         private readonly TranslatorInterface $translator,
         private readonly SiblingOrderUpdater $siblingOrderUpdater
     ) {
@@ -174,9 +176,13 @@ class OrderCrudController extends AbstractCrudController
     public function configureFields(string $pageName): iterable {
         return [
             FormField::addTab('Schülerdaten'),
-            FormField::addColumn(12),
+            FormField::addColumn(6),
             AssociationField::new('student', 'Schüler/Schülerin')
                 ->setDisabled(),
+
+            FormField::addColumn(6),
+            IntegerField::new('schoolYear', 'Schuljahr')
+                ->setHelp('Anzugeben ist das erste Jahr, also 2026 für das Schuljahr 2026/27.'),
 
             FormField::addColumn(6),
             TextField::new('firstname', 'Vorname'),
@@ -444,6 +450,7 @@ class OrderCrudController extends AbstractCrudController
     #[AdminRoute('/continue')]
     public function continueOrders(Request $request, ContinueOrderManager $continueOrderManager): Response {
         $continueRequest = new ContinueOrdersRequest();
+        $continueRequest->schoolYear = $this->orderSettings->schoolYear;
         $form = $this->createForm(ContinueOrdersType::class, $continueRequest);
         $form->handleRequest($request);
 
@@ -474,6 +481,7 @@ class OrderCrudController extends AbstractCrudController
 
     public function createEntity(string $entityFqcn): object {
         $entity = parent::createEntity($entityFqcn);
+        $entity->setSchoolYear($this->orderSettings->schoolYear);
 
         $request = $this->requestStack->getMainRequest();
         $studentId = $request->query->get('student');

@@ -19,4 +19,10 @@ class ContinueOrdersRequest {
         new Assert\NotBlank
     ])]
     public array $excludeGrades = [ ];
+
+    /**
+     * Taken from the settings when the continuation starts, as the messages are handled later.
+     */
+    #[Assert\NotNull(message: 'Bitte zuerst das Bestellschuljahr in den Einstellungen festlegen.')]
+    public int|null $schoolYear = null;
 }

@@ -28,16 +28,16 @@ class AuditLogTest extends FunctionalTestCase {
     }
 
     /**
-     * The entry of a deleted order names the child, as it keeps no other data of the order.
+     * The entry of a deleted order names the child and the school year, as it keeps no other data of the order.
      */
-    public function testDeletedOrderIsRecordedWithChild(): void {
+    public function testDeletedOrderIsRecordedWithChildAndSchoolYear(): void {
         $id = $this->createOrder()->getId();
 
         $this->em()->remove($this->em()->find(Order::class, $id));
         $this->em()->flush();
 
         $diffs = json_decode($this->fetchAuditRows('order_audit', $id, 'remove')[0]['diffs'], true);
-        $this->assertSame('Mustermann, Erik', $diffs['label']);
+        $this->assertSame('Mustermann, Erik (2026/27)', $diffs['label']);
     }
 
     public function testChangeOfSiblingIsRecorded(): void {
@@ -61,7 +61,7 @@ class AuditLogTest extends FunctionalTestCase {
     public function testContinuedOrderIsRecordedWithNameOfProcess(): void {
         $id = $this->createOrder(createdAt: '-1 year')->getId();
 
-        self::getContainer()->get(MessageBusInterface::class)->dispatch(new Envelope(new ContinueOrderMessage($id, [ ]), [ new ReceivedStamp('async') ]));
+        self::getContainer()->get(MessageBusInterface::class)->dispatch(new Envelope(new ContinueOrderMessage($id, [ ], 2026), [ new ReceivedStamp('async') ]));
 
         $newId = $this->em()->getRepository(Order::class)->findOneBy([ 'firstname' => 'Erik' ], [ 'id' => 'DESC' ])->getId();
         $this->assertNotSame($id, $newId);
