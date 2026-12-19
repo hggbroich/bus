@@ -6,19 +6,17 @@ use App\Entity\Order;
 use App\Entity\Student;
 use App\Entity\StudentSibling;
 use App\Repository\OrderRepositoryInterface;
-use App\Settings\OrderSettings;
 
 /**
  * Parents confirm each sibling listed in an order, which links the children. The orders of these siblings must list
  * the student as well, as their ticket depends on the number of siblings. Removing a sibling or the order unlinks the
  * children on both sides, so that a removed sibling does not come back. Only siblings listed in the order count, not
- * children at the same address, and orders placed by other accounts stay unchanged.
+ * children at the same address, and orders placed by other accounts or for other school years stay unchanged.
  */
 readonly class SiblingOrderUpdater {
 
     public function __construct(
-        private OrderRepositoryInterface $orderRepository,
-        private OrderSettings $orderSettings
+        private OrderRepositoryInterface $orderRepository
     ) { }
 
     /**
@@ -52,7 +50,7 @@ readonly class SiblingOrderUpdater {
                 continue;
             }
 
-            $siblingOrder = $this->findOrderOfSibling($sibling, $createdBy);
+            $siblingOrder = $this->findOrderOfSibling($sibling, $createdBy, $order->getSchoolYear());
 
             if($siblingOrder !== null && $this->addSibling($siblingOrder, $order->getStudent())) {
                 $changedOrders[] = $siblingOrder;
@@ -64,7 +62,7 @@ readonly class SiblingOrderUpdater {
                 continue;
             }
 
-            $siblingOrder = $this->findOrderOfSibling($sibling, $createdBy);
+            $siblingOrder = $this->findOrderOfSibling($sibling, $createdBy, $order->getSchoolYear());
 
             if($siblingOrder !== null && $this->removeSibling($siblingOrder, $order->getStudent())) {
                 $changedOrders[] = $siblingOrder;
@@ -82,12 +80,8 @@ readonly class SiblingOrderUpdater {
     public function removeFromOrdersOfSiblings(Order $order): array {
         $changedOrders = [ ];
 
-        if(!$this->isInWindow($order)) {
-            return $changedOrders;
-        }
-
         foreach($this->orderRepository->findAllListingSibling($order->getStudent()) as $siblingOrder) {
-            if($siblingOrder->getCreatedBy() === $order->getCreatedBy() && $this->isInWindow($siblingOrder) && $this->removeSibling($siblingOrder, $order->getStudent())) {
+            if($siblingOrder->getCreatedBy() === $order->getCreatedBy() && $siblingOrder->getSchoolYear() === $order->getSchoolYear() && $this->removeSibling($siblingOrder, $order->getStudent())) {
                 $changedOrders[] = $siblingOrder;
             }
         }
@@ -95,21 +89,8 @@ readonly class SiblingOrderUpdater {
         return $changedOrders;
     }
 
-    private function isInWindow(Order $order): bool {
-        return $this->orderSettings->windowStart !== null && $this->orderSettings->windowEnd !== null
-            && $order->getCreatedAt() >= $this->orderSettings->windowStart && $order->getCreatedAt() <= $this->orderSettings->windowEnd;
-    }
-
-    private function findOrderOfSibling(Student $sibling, string $createdBy): Order|null {
-        if($this->orderSettings->windowStart === null || $this->orderSettings->windowEnd === null) {
-            return null;
-        }
-
-        $siblingOrder = $this->orderRepository->findForStudentInRange(
-            $sibling,
-            $this->orderSettings->windowStart,
-            $this->orderSettings->windowEnd
-        );
+    private function findOrderOfSibling(Student $sibling, string $createdBy, int $schoolYear): Order|null {
+        $siblingOrder = $this->orderRepository->findForStudentInSchoolYear($sibling, $schoolYear);
 
         if($siblingOrder === null || $siblingOrder->getCreatedBy() !== $createdBy) {
             return null;

@@ -494,11 +494,11 @@ class AdminPagesTest extends FunctionalTestCase {
     }
 
     /**
-     * Only orders of the current window are matched, so an old order may be deleted without changing the current ones.
+     * The school chooses ticket and fare level of other school years, so their orders keep the siblings as they are.
      */
-    public function testDeletedOrderOfPreviousWindowKeepsOrdersOfSiblings(): void {
-        $erik = $this->createOrder('90001', '90002', '-1 year')->getId();
-        $lena = $this->createOrder('90002', '90001')->getId();
+    public function testDeletedOrderOfOtherSchoolYearKeepsOrdersOfSiblings(): void {
+        $erik = $this->createOrder('90001', '90002', '-1 year', 2025)->getId();
+        $lena = $this->createOrder('90002', '90001', '-1 year', 2025)->getId();
 
         $crawler = $this->client->request('GET', '/admin/order');
         $token = $crawler->filter('#action-confirmation-form input[name="token"]')->attr('value');

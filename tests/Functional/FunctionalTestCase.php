@@ -184,12 +184,12 @@ abstract class FunctionalTestCase extends WebTestCase {
      * The order is loaded again after saving it, because the IBAN is only protected against being encrypted a second
      * time once the order was loaded from the database.
      */
-    protected function createOrder(string $externalId = '90001', string|null $siblingExternalId = '90002', string $createdAt = 'now'): Order {
+    protected function createOrder(string $externalId = '90001', string|null $siblingExternalId = '90002', string $createdAt = 'now', int $schoolYear = 2026): Order {
         $student = $this->findStudent($externalId);
 
         $order = new Order()
             ->setStudent($student)
-            ->setSchoolYear(2026)
+            ->setSchoolYear($schoolYear)
             ->setFirstname($student->getFirstname())
             ->setLastname($student->getLastname())
             ->setBirthday($student->getBirthday())

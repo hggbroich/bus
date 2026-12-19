@@ -59,7 +59,7 @@ class AuditLogTest extends FunctionalTestCase {
      * Continuing orders runs in the background, which is recorded with the name of the process.
      */
     public function testContinuedOrderIsRecordedWithNameOfProcess(): void {
-        $id = $this->createOrder(createdAt: '-1 year')->getId();
+        $id = $this->createOrder(createdAt: '-1 year', schoolYear: 2025)->getId();
 
         self::getContainer()->get(MessageBusInterface::class)->dispatch(new Envelope(new ContinueOrderMessage($id, [ ], 2026), [ new ReceivedStamp('async') ]));
 

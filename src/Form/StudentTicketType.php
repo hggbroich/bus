@@ -29,7 +29,7 @@ class StudentTicketType extends EntityType {
             return;
         }
 
-        if($this->orderSettings->windowStart === null || $this->orderSettings->windowEnd === null) {
+        if($this->orderSettings->schoolYear === null) {
             return;
         }
 
@@ -46,7 +46,7 @@ class StudentTicketType extends EntityType {
                 continue;
             }
 
-            if($this->orderRepository->findForStudentInRange($student, $this->orderSettings->windowStart, $this->orderSettings->windowEnd) !== null) {
+            if($this->orderRepository->findForStudentInSchoolYear($student, $this->orderSettings->schoolYear) !== null) {
                 continue;
             }
 

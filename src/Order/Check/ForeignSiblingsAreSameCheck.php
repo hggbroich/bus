@@ -45,7 +45,7 @@ readonly class ForeignSiblingsAreSameCheck implements CheckInterface {
                 continue;
             }
 
-            $siblingOrder = $this->orderRepository->findForStudentInRange($sibling->getStudentAtSchool(), $this->orderSettings->checkWindowStart, $this->orderSettings->checkWindowEnd);
+            $siblingOrder = $this->orderRepository->findForStudentInSchoolYear($sibling->getStudentAtSchool(), $order->getSchoolYear());
 
             if($siblingOrder === null) {
                 continue;

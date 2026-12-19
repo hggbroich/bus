@@ -21,8 +21,8 @@ class ContinueOrdersTest extends FunctionalTestCase {
      * Siblings with a ticket count, regardless of whether their order was placed or continued before.
      */
     public function testSiblingsWithOrderOfTheirOwnAreKept(): void {
-        $erik = $this->createOrder('90001', '90002', '-1 year')->getId();
-        $lena = $this->createOrder('90002', '90001', '-1 year')->getId();
+        $erik = $this->createOrder('90001', '90002', '-1 year', 2025)->getId();
+        $lena = $this->createOrder('90002', '90001', '-1 year', 2025)->getId();
 
         $this->continueOrder($erik);
         $this->continueOrder($lena);
@@ -37,10 +37,33 @@ class ContinueOrdersTest extends FunctionalTestCase {
     }
 
     /**
+     * A late order for the previous school year may have been placed recently. It does not count as an order for the
+     * new school year.
+     */
+    public function testRecentOrderOfPreviousSchoolYearIsContinued(): void {
+        $id = $this->createOrder('90001', null, schoolYear: 2025)->getId();
+
+        $this->continueOrder($id);
+
+        $order = $this->findNewOrder('Erik');
+        $this->assertNotSame($id, $order->getId());
+        $this->assertSame(2026, $order->getSchoolYear());
+    }
+
+    public function testOrderIsNotContinuedIfStudentHasOrderForSchoolYear(): void {
+        $id = $this->createOrder('90001', null, '-2 years', 2025)->getId();
+        $this->createOrder('90001', null, '-1 year');
+
+        $this->continueOrder($id);
+
+        $this->assertSame(2, $this->em()->getRepository(Order::class)->count([ 'firstname' => 'Erik' ]));
+    }
+
+    /**
      * Nobody changes the account when an order is continued, so its last change stays the one of the old order.
      */
     public function testLastChangeOfAccountIsKept(): void {
-        $id = $this->createOrder('90001', null, '-1 year')->getId();
+        $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
         $this->em()->getConnection()->executeStatement(
             'UPDATE `order` SET account_changed_at = ?, account_changed_via = ?, account_changed_by = ? WHERE id = ?',
             [ '2025-09-01 08:00:00', 'admin', 'admin@example.com', $id ]
@@ -59,7 +82,7 @@ class ContinueOrdersTest extends FunctionalTestCase {
      * An unknown last change of the account stays unknown, as the continuation does not change the account.
      */
     public function testUnknownLastChangeOfAccountStaysUnknown(): void {
-        $id = $this->createOrder('90001', null, '-1 year')->getId();
+        $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
         $this->em()->getConnection()->executeStatement(
             'UPDATE `order` SET account_changed_at = NULL, account_changed_via = NULL, account_changed_by = NULL WHERE id = ?',
             [ $id ]
@@ -87,7 +110,7 @@ class ContinueOrdersTest extends FunctionalTestCase {
      */
     #[DataProvider('siblingHasOrder')]
     public function testSiblingsNoLongerAssignedToParentsAreRemoved(bool $siblingHasOrder): void {
-        $id = $this->createOrder('90001', '90002', '-1 year')->getId();
+        $id = $this->createOrder('90001', '90002', '-1 year', 2025)->getId();
         if($siblingHasOrder) {
             $this->createOrder('90002', null);
         }
@@ -103,7 +126,7 @@ class ContinueOrdersTest extends FunctionalTestCase {
      * Siblings without a ticket do not count, so they are removed if they cannot get one.
      */
     public function testSiblingsWhoCannotGetTicketAreRemoved(): void {
-        $id = $this->createOrder('90001', '90002', '-1 year')->getId();
+        $id = $this->createOrder('90001', '90002', '-1 year', 2025)->getId();
         $this->findStudent('90002')->setConfirmedDistanceToSchool(1.0);
         $this->em()->flush();
 
@@ -120,7 +143,7 @@ class ContinueOrdersTest extends FunctionalTestCase {
      * A sibling in the last grade gets no order and thus does not count, but must not keep the others from theirs.
      */
     public function testSiblingInLastGradeIsRemoved(): void {
-        $id = $this->createOrder('90001', '90002', '-1 year')->getId();
+        $id = $this->createOrder('90001', '90002', '-1 year', 2025)->getId();
         $this->findStudent('90002')->setGrade('Q2');
         $this->em()->flush();
 
@@ -130,7 +153,7 @@ class ContinueOrdersTest extends FunctionalTestCase {
     }
 
     public function testOrderOfStudentWhoLeftIsNotContinued(): void {
-        $id = $this->createOrder('90001', null, '-1 year')->getId();
+        $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
         $this->findStudent('90001')->setStatus('Abgänger');
         $this->em()->flush();
 
@@ -143,7 +166,7 @@ class ContinueOrdersTest extends FunctionalTestCase {
      * Only siblings at other schools have a school. The school office thus can save a continued order.
      */
     public function testContinuedOrderCanBeEditedBySchool(): void {
-        $this->continueOrder($this->createOrder('90001', '90002', '-1 year')->getId());
+        $this->continueOrder($this->createOrder('90001', '90002', '-1 year', 2025)->getId());
         $id = $this->findNewOrder('Erik')->getId();
 
         $this->login('admin@example.com');
@@ -158,7 +181,7 @@ class ContinueOrdersTest extends FunctionalTestCase {
      * The ticket depends on the order of birthdays, so all orders of a family must use the same ones.
      */
     public function testCurrentDataOfSiblingsIsUsed(): void {
-        $id = $this->createOrder('90001', '90002', '-1 year')->getId();
+        $id = $this->createOrder('90001', '90002', '-1 year', 2025)->getId();
         $this->findStudent('90002')->setFirstname('Lena Marie')->setBirthday(new DateTime('2010-07-08'));
         $this->em()->flush();
 
@@ -174,7 +197,7 @@ class ContinueOrdersTest extends FunctionalTestCase {
      * Siblings in an ignored grade get no order, so they do not count for the ticket.
      */
     public function testSiblingsInIgnoredGradeAreRemoved(): void {
-        $id = $this->createOrder('90001', '90002', '-1 year')->getId();
+        $id = $this->createOrder('90001', '90002', '-1 year', 2025)->getId();
         $this->findStudent('90002')->setGrade('10A');
         $this->em()->flush();
 
@@ -197,7 +220,7 @@ class ContinueOrdersTest extends FunctionalTestCase {
      */
     #[DataProvider('siblingWasAtOtherSchool')]
     public function testSiblingWithNewOrderIsAdded(bool $siblingWasAtOtherSchool): void {
-        $id = $this->createOrder('90001', null, '-1 year')->getId();
+        $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
         if($siblingWasAtOtherSchool) {
             $this->addAsSiblingAtOtherSchool($id, '90002');
         }

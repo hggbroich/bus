@@ -81,13 +81,13 @@ class PlaceOrderAction extends AbstractController {
     }
 
     private function addRecentOrSiblingData(Order $order, User $user): Order|null {
-        if ($this->orderSettings->windowStart === null || $this->orderSettings->windowEnd === null) {
+        if ($order->getSchoolYear() === null) {
             return null;
         }
 
         // Find sibling
         foreach ($user->getAssociatedStudents() as $student) {
-            $recent = $this->orderRepository->findForStudentInRange($student, $this->orderSettings->windowStart, $this->orderSettings->windowEnd);
+            $recent = $this->orderRepository->findForStudentInSchoolYear($student, $order->getSchoolYear());
 
             if ($recent === null || $recent->getCreatedBy() !== $user->getUserIdentifier()) { // do not leak information
                 continue;

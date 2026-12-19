@@ -49,11 +49,7 @@ readonly class ContinueOrderMessageHandler {
             return;
         }
 
-        $existingOrder = $this->orderRepository->findForStudentInRange(
-            $oldOrder->getStudent(),
-            $this->orderSettings->windowStart,
-            $this->orderSettings->windowEnd
-        );
+        $existingOrder = $this->orderRepository->findForStudentInSchoolYear($oldOrder->getStudent(), $message->schoolYear);
 
         if($existingOrder !== null) { // A new order already exists
             return;
@@ -97,11 +93,7 @@ readonly class ContinueOrderMessageHandler {
                 continue;
             }
 
-            $siblingOrder = $this->orderRepository->findForStudentInRange(
-                $sibling->getStudentAtSchool(),
-                $this->orderSettings->windowStart,
-                $this->orderSettings->windowEnd
-            );
+            $siblingOrder = $this->orderRepository->findForStudentInSchoolYear($sibling->getStudentAtSchool(), $message->schoolYear);
 
             if($siblingOrder === null && ($this->isIgnored($sibling->getStudentAtSchool(), $message) || $this->accessDecisionManager->decide($token, [ OrderVoter::PLACE ], $sibling->getStudentAtSchool()) !== true)) {
                 $toDelete[] = $sibling;
@@ -122,7 +114,7 @@ readonly class ContinueOrderMessageHandler {
      */
     private function addSiblingsListingStudent(Order $newOrder, User $user): void {
         foreach($user->getAssociatedStudents() as $sibling) {
-            $siblingOrder = $this->orderRepository->findForStudentInRange($sibling, $this->orderSettings->windowStart, $this->orderSettings->windowEnd);
+            $siblingOrder = $this->orderRepository->findForStudentInSchoolYear($sibling, $newOrder->getSchoolYear());
 
             if($siblingOrder === null || !$siblingOrder->getSiblings()->exists(fn(int $key, StudentSibling $listed): bool => $listed->refersTo($newOrder->getStudent()))) {
                 continue;

@@ -477,10 +477,14 @@ class OrderCrudController extends AbstractCrudController
 
     /**
      * The school office deletes an order for the parents, so the siblings are unlinked as on the pages of the parents.
+     * Parents delete orders of the school year they order for only. The school chooses the tickets of other school years,
+     * so their orders stay as they are.
      */
     #[Override]
     public function deleteEntity(EntityManagerInterface $entityManager, object $entityInstance): void {
-        $this->siblingOrderUpdater->removeFromOrdersOfSiblings($entityInstance);
+        if($entityInstance->getSchoolYear() === $this->orderSettings->schoolYear) {
+            $this->siblingOrderUpdater->removeFromOrdersOfSiblings($entityInstance);
+        }
 
         parent::deleteEntity($entityManager, $entityInstance);
     }

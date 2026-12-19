@@ -98,7 +98,7 @@ class OrderVoter extends Voter {
 
         foreach($user->getAssociatedStudents() as $associatedStudent) {
             if($associatedStudent->getId() === $student->getId()) {
-                return $this->orderRepository->findForStudentInRange($associatedStudent, $this->orderSettings->windowStart, $this->orderSettings->windowEnd) === null;
+                return $this->orderRepository->findForStudentInSchoolYear($associatedStudent, $this->orderSettings->schoolYear) === null;
             }
         }
 
@@ -135,8 +135,8 @@ class OrderVoter extends Voter {
             return false;
         }
 
-        // Orders of previous windows must stay as they are
-        return $this->orderSettings->windowStart <= $order->getCreatedAt() && $order->getCreatedAt() <= $this->orderSettings->windowEnd;
+        // Orders of other school years must stay as they are, even if they were placed while the window is open.
+        return $order->getSchoolYear() === $this->orderSettings->schoolYear;
     }
 
     private function canRemove(Order $order, TokenInterface $token): bool {

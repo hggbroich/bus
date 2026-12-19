@@ -39,6 +39,21 @@ class OrderRepository extends AbstractRepository implements OrderRepositoryInter
     }
 
     #[Override]
+    public function findForStudentInSchoolYear(Student $student, int $schoolYear): ?Order {
+        return $this->em->createQueryBuilder()
+            ->select(['o', 's'])
+            ->from(Order::class, 'o')
+            ->join('o.student', 's')
+            ->where('s.id = :student')
+            ->andWhere('o.schoolYear = :schoolYear')
+            ->setParameter('student', $student)
+            ->setParameter('schoolYear', $schoolYear)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    #[Override]
     public function persist(Order $order): void {
         $this->em->persist($order);
         $this->em->flush();
