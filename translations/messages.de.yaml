@@ -159,6 +159,7 @@ label:
     iban: IBAN
     bic: BIC
     ticket: Ticket
+    school_year: Schuljahr
 
     status: Status
     birthday: Geburtsdatum

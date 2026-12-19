@@ -97,6 +97,10 @@
                                     {{ order.ticket.name }}
                                 </div>
 
+                                <div>
+                                    <i class="fas fa-graduation-cap"></i> {{ 'label.school_year'|trans }} {{ order.schoolYear|school_year }}
+                                </div>
+
                                 <div class="text-muted">
                                     <i class="far fa-calendar"></i> {{ order.updatedAt|format_datetime }}
                                 </div>

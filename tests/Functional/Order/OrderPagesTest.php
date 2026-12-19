@@ -661,6 +661,24 @@ class OrderPagesTest extends FunctionalTestCase {
     }
 
     /**
+     * A student may have orders of two school years, which parents tell apart by the school year.
+     */
+    public function testParentsSeeSchoolYearOfEachOrder(): void {
+        $previous = $this->createOrder('90001', null, '-1 year', 2025)->getUuid();
+        $this->createOrder('90001', null);
+
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', '/orders');
+        $items = $crawler->filter('.list-group-item')->each(fn($item) => preg_replace('/\s+/', ' ', $item->text()));
+        $this->assertCount(2, $items);
+        $this->assertStringContainsString('Schuljahr 2026/27', $items[0]);
+        $this->assertStringContainsString('Schuljahr 2025/26', $items[1]);
+
+        $this->client->request('GET', sprintf('/orders/%s', $previous));
+        self::assertSelectorTextContains('body', '2025/26');
+    }
+
+    /**
      * A student gets one order per school year, regardless of when the order was placed.
      */
     public function testOrderOfOtherSchoolYearDoesNotPreventOrder(): void {
