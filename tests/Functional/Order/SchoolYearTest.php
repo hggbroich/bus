@@ -24,6 +24,13 @@ class SchoolYearTest extends FunctionalTestCase {
         $this->assertSame(2027, $this->findNewOrder('Erik')->getSchoolYear());
     }
 
+    public function testParentsSeeSchoolYearTheyOrderFor(): void {
+        $this->login('eltern@example.com');
+        $this->client->request('GET', '/orders');
+
+        self::assertSelectorTextContains('body', 'Bestellungen für das Schuljahr 2026/27');
+    }
+
     /**
      * Every order needs a school year, so parents cannot order as long as none is set.
      */
@@ -64,7 +71,10 @@ class SchoolYearTest extends FunctionalTestCase {
         $this->setSchoolYear(2027);
 
         $this->login('admin@example.com');
-        $this->submitContinueForm($this->client->request('GET', '/admin/order/continue'));
+        $crawler = $this->client->request('GET', '/admin/order/continue');
+        self::assertSelectorTextContains('body', 'Die neuen Bestellungen gehören zum Schuljahr 2027/28.');
+
+        $this->submitContinueForm($crawler);
         self::assertResponseRedirects();
 
         $bodies = $this->em()->getConnection()->fetchFirstColumn('SELECT body FROM messenger_messages');
@@ -108,6 +118,8 @@ class SchoolYearTest extends FunctionalTestCase {
         self::assertResponseRedirects();
 
         $this->assertSame(2025, $this->em()->find(Order::class, $id)->getSchoolYear());
+        $this->client->request('GET', sprintf('/admin/order/%d', $id));
+        self::assertSelectorTextContains('body', '2025/26');
     }
 
     private function setSchoolYear(int|null $schoolYear): void {

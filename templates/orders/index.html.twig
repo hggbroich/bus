@@ -51,7 +51,7 @@
                     {% if settings.windowStart is null or settings.windowEnd is null or settings.schoolYear is null %}
                         <span class="text-muted align-self-center">{{ 'orders.window.not_set'|trans }}</span>
                     {% else %}
-                        <span class="text-muted align-self-center">{{ 'orders.window.info'|trans({'%start%': settings.windowStart|format_date, '%end%': settings.windowEnd|format_date}) }}</span>
+                        <span class="text-muted align-self-center">{{ 'orders.window.info'|trans({'%school_year%': settings.schoolYear|school_year, '%start%': settings.windowStart|format_date, '%end%': settings.windowEnd|format_date}) }}</span>
                     {% endif %}
 
                     {% set canPlaceAny = false %}

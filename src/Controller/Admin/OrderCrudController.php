@@ -24,6 +24,7 @@ use App\Order\OrderFiller;
 use App\Order\SiblingOrderUpdater;
 use App\Repository\StudentRepositoryInterface;
 use App\Settings\OrderSettings;
+use App\UI\SchoolYearFormatter;
 use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
@@ -65,6 +66,7 @@ class OrderCrudController extends AbstractCrudController
         private readonly FareLevelSetter $fareLevelSetter,
         private readonly StudentRepositoryInterface $studentRepository,
         private readonly OrderSettings $orderSettings,
+        private readonly SchoolYearFormatter $schoolYearFormatter,
         private readonly TranslatorInterface $translator,
         private readonly SiblingOrderUpdater $siblingOrderUpdater
     ) {
@@ -112,6 +114,7 @@ class OrderCrudController extends AbstractCrudController
     public function configureFilters(Filters $filters): Filters {
         return $filters
             ->add('student')
+            ->add('schoolYear')
             ->add('ticket')
             ->add('createdAt')
             ->add('isIncorrect');
@@ -182,7 +185,8 @@ class OrderCrudController extends AbstractCrudController
 
             FormField::addColumn(6),
             IntegerField::new('schoolYear', 'Schuljahr')
-                ->setHelp('Anzugeben ist das erste Jahr, also 2026 für das Schuljahr 2026/27.'),
+                ->setHelp('Anzugeben ist das erste Jahr, also 2026 für das Schuljahr 2026/27.')
+                ->formatValue(fn(int|null $schoolYear): string|null => $schoolYear === null ? null : $this->schoolYearFormatter->format($schoolYear)),
 
             FormField::addColumn(6),
             TextField::new('firstname', 'Vorname'),
@@ -464,6 +468,7 @@ class OrderCrudController extends AbstractCrudController
 
         return $this->render('admin/pages/orders/continue.html.twig', [
             'form' => $form->createView(),
+            'schoolYear' => $continueRequest->schoolYear,
             'header' => 'Bestellungen fortführen',
             'action' => 'Weiter'
         ]);

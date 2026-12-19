@@ -212,7 +212,7 @@ orders:
     not_found: Die angeforderte Bestellung wurde nicht gefunden.
     window:
         not_set: Aktuell können keine Bestellungen erstellt werden.
-        info: Bestellungen können bis zum %end% erstellt, bearbeitet und gelöscht werden.
+        info: Bestellungen für das Schuljahr %school_year% können bis zum %end% erstellt, bearbeitet und gelöscht werden.
 
     place:
         label: Neue Bestellung
