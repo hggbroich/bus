@@ -331,6 +331,9 @@
             }
         },
         "nodes": {
+            "api_platform": {
+                "$ref": "#/$defs/types/variable"
+            },
             "asset": {
                 "anyOf": [
                     {
@@ -13963,6 +13966,9 @@
     },
     "type": "object",
     "properties": {
+        "api_platform": {
+            "$ref": "#/$defs/nodes/api_platform"
+        },
         "asset": {
             "$ref": "#/$defs/nodes/asset"
         },
@@ -14080,6 +14086,9 @@
         "when@dev": {
             "$ref": "#/$defs/types/object_null",
             "properties": {
+                "api_platform": {
+                    "$ref": "#/$defs/nodes/api_platform"
+                },
                 "asset": {
                     "$ref": "#/$defs/nodes/asset"
                 },
@@ -14212,6 +14221,9 @@
         "when@test": {
             "$ref": "#/$defs/types/object_null",
             "properties": {
+                "api_platform": {
+                    "$ref": "#/$defs/nodes/api_platform"
+                },
                 "asset": {
                     "$ref": "#/$defs/nodes/asset"
                 },
@@ -14340,6 +14352,9 @@
         "^when@[a-zA-Z0-9]+$": {
             "$ref": "#/$defs/types/object_null",
             "properties": {
+                "api_platform": {
+                    "$ref": "#/$defs/nodes/api_platform"
+                },
                 "asset": {
                     "$ref": "#/$defs/nodes/asset"
                 },
