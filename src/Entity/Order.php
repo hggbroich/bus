@@ -309,6 +309,16 @@ class Order implements Stringable {
         return $this;
     }
 
+    /**
+     * The import stores a missing house number as an empty text, which does not tell that the child has moved.
+     */
+    public function hasAddressOf(Student $student): bool {
+        return $this->street === $student->getStreet()
+            && $this->city === $student->getCity()
+            && (!$this->houseNumber || !$student->getHouseNumber() || $this->houseNumber === $student->getHouseNumber())
+            && ($this->plz === null || $student->getPlz() === null || $this->plz === $student->getPlz());
+    }
+
     public function getBusCompanyCustomerId(): ?string {
         return $this->busCompanyCustomerId;
     }
