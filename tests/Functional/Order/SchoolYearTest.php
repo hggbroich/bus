@@ -8,7 +8,6 @@ use App\Order\Continuation\ContinueOrderMessage;
 use App\Order\Continuation\ContinueOrderMessageHandler;
 use App\Settings\OrderSettings;
 use App\Tests\Functional\FunctionalTestCase;
-use DateTime;
 use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
@@ -72,7 +71,7 @@ class SchoolYearTest extends FunctionalTestCase {
 
         $this->login('admin@example.com');
         $crawler = $this->client->request('GET', '/admin/order/continue');
-        self::assertSelectorTextContains('body', 'Die neuen Bestellungen gehören zum Schuljahr 2027/28.');
+        self::assertSelectorTextContains('body', 'Fortgeschrieben werden die Bestellungen des Schuljahrs 2026/27. Die neuen Bestellungen gehören zum Schuljahr 2027/28.');
 
         $this->submitContinueForm($crawler);
         self::assertResponseRedirects();
@@ -82,6 +81,23 @@ class SchoolYearTest extends FunctionalTestCase {
         $message = new PhpSerializer()->decode([ 'body' => $bodies[0] ])->getMessage();
         $this->assertInstanceOf(ContinueOrderMessage::class, $message);
         $this->assertSame(2027, $message->schoolYear);
+    }
+
+    /**
+     * Only orders of the previous school year are continued, regardless of when they were placed.
+     */
+    public function testContinuationTakesOrdersOfPreviousSchoolYear(): void {
+        $erik = $this->createOrder('90001', null, '-1 year')->getId();
+        $this->createOrder('90002', null, schoolYear: 2025);
+        $this->setSchoolYear(2027);
+
+        $this->login('admin@example.com');
+        $this->submitContinueForm($this->client->request('GET', '/admin/order/continue'));
+        self::assertResponseRedirects();
+
+        $bodies = $this->em()->getConnection()->fetchFirstColumn('SELECT body FROM messenger_messages');
+        $this->assertCount(1, $bodies);
+        $this->assertSame($erik, new PhpSerializer()->decode([ 'body' => $bodies[0] ])->getMessage()->orderId);
     }
 
     /**
@@ -169,10 +185,7 @@ class SchoolYearTest extends FunctionalTestCase {
     }
 
     private function submitContinueForm(Crawler $crawler): void {
-        $this->client->submit($crawler->filter('form')->last()->form([
-            'continue_orders[windowStart]' => new DateTime('-13 months')->format('Y-m-d'),
-            'continue_orders[windowEnd]' => new DateTime('-11 months')->format('Y-m-d')
-        ]));
+        $this->client->submit($crawler->filter('form')->last()->form());
     }
 
     private function continueOrder(int $id, int $schoolYear): void {

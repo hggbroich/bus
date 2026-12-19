@@ -40,6 +40,11 @@ interface OrderRepositoryInterface {
     public function findAllRange(DateTime $start, DateTime $end): array;
 
     /**
+     * @return Order[]
+     */
+    public function findAllInSchoolYear(int $schoolYear): array;
+
+    /**
      * @param int $id
      * @return Order|null
      */

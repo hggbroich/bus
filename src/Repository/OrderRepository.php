@@ -124,6 +124,18 @@ class OrderRepository extends AbstractRepository implements OrderRepositoryInter
     }
 
     #[Override]
+    public function findAllInSchoolYear(int $schoolYear): array {
+        return $this->em->createQueryBuilder()
+            ->select(['o', 's'])
+            ->from(Order::class, 'o')
+            ->leftJoin('o.student', 's')
+            ->where('o.schoolYear = :schoolYear')
+            ->setParameter('schoolYear', $schoolYear)
+            ->getQuery()
+            ->getResult();
+    }
+
+    #[Override]
     public function findOneById(int $id): ?Order {
         return $this->em->createQueryBuilder()
             ->select(['o', 's'])

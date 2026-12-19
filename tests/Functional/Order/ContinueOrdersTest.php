@@ -50,6 +50,18 @@ class ContinueOrdersTest extends FunctionalTestCase {
         $this->assertSame(2026, $order->getSchoolYear());
     }
 
+    /**
+     * Only orders of the previous school year are continued, even if the school year of an order is corrected after the
+     * continuation started.
+     */
+    public function testOrderOfOtherSchoolYearIsNotContinued(): void {
+        $id = $this->createOrder('90001', null, '-2 years', 2024)->getId();
+
+        $this->continueOrder($id);
+
+        $this->assertSame(1, $this->em()->getRepository(Order::class)->count([ 'firstname' => 'Erik' ]));
+    }
+
     public function testOrderIsNotContinuedIfStudentHasOrderForSchoolYear(): void {
         $id = $this->createOrder('90001', null, '-2 years', 2025)->getId();
         $this->createOrder('90001', null, '-1 year');

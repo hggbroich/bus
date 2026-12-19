@@ -49,6 +49,10 @@ readonly class ContinueOrderMessageHandler {
             return;
         }
 
+        if($oldOrder->getSchoolYear() !== $message->schoolYear - 1) { // The school year was corrected after the continuation started
+            return;
+        }
+
         $existingOrder = $this->orderRepository->findForStudentInSchoolYear($oldOrder->getStudent(), $message->schoolYear);
 
         if($existingOrder !== null) { // A new order already exists
