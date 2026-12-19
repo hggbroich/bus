@@ -39,6 +39,12 @@ class ApiAccessToken {
     #[Assert\NotBlank()]
     private string $description = '';
 
+    /**
+     * Writing changes orders, so a token only reads until an admin allows writing for it.
+     */
+    #[ORM\Column(type: 'boolean', options: [ 'default' => false ])]
+    private bool $canWrite = false;
+
     public function __construct() {
         $this->uuid = Uuid::uuid4()->toString();
     }
@@ -72,6 +78,15 @@ class ApiAccessToken {
 
     public function setDescription(string $description): ApiAccessToken {
         $this->description = $description;
+        return $this;
+    }
+
+    public function canWrite(): bool {
+        return $this->canWrite;
+    }
+
+    public function setCanWrite(bool $canWrite): ApiAccessToken {
+        $this->canWrite = $canWrite;
         return $this;
     }
 }
