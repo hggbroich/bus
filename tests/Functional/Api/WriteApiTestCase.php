@@ -26,14 +26,14 @@ abstract class WriteApiTestCase extends ApiTestCase {
         return $this->requestApi('/api/orders?start=2000-01-01&end=2100-12-31')[0]['checksum'];
     }
 
-    protected function patch(int $id, array $body, string|null $token = self::WRITE_TOKEN, string $contentType = 'application/merge-patch+json'): void {
+    protected function patch(int $id, array|string $body, string|null $token = self::WRITE_TOKEN, string $contentType = 'application/merge-patch+json'): void {
         $server = [ 'CONTENT_TYPE' => $contentType, 'HTTP_ACCEPT' => 'application/json' ];
 
         if($token !== null) {
             $server['HTTP_AUTHORIZATION'] = sprintf('Bearer %s', $token);
         }
 
-        $this->client->request('PATCH', sprintf('/api/orders/%d', $id), server: $server, content: json_encode((object)$body, JSON_THROW_ON_ERROR));
+        $this->client->request('PATCH', sprintf('/api/orders/%d', $id), server: $server, content: is_string($body) ? $body : json_encode((object)$body, JSON_THROW_ON_ERROR));
     }
 
     protected function responseJson(): array {

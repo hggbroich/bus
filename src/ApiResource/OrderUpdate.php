@@ -44,6 +44,34 @@ class OrderUpdate {
     #[Assert\NotBlank(message: 'Bitte die Prüfsumme aus dem letzten Abruf mitschicken.')]
     public string|null $checksum = null;
 
+    public string $firstname;
+
+    public string $lastname;
+
+    public string $birthday;
+
+    /**
+     * As in reading: m, f, d or o.
+     */
+    public string $gender;
+
+    public string $street;
+
+    public string $houseNumber;
+
+    /**
+     * Null clears it, as reading shows a missing one so.
+     */
+    public int|null $plz;
+
+    public string $city;
+
+    public string|null $busCompanyCustomerId;
+
+    public float $confirmedDistanceToSchool;
+
+    public float $confirmedDistanceToPublicSchool;
+
     public string $depositorFirstname;
 
     public string $depositorLastname;

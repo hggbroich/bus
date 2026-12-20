@@ -47,10 +47,12 @@ class Order implements Stringable {
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank]
+    #[Assert\Length(max: 255)]
     private string $firstname;
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank]
+    #[Assert\Length(max: 255)]
     private string $lastname;
 
     #[ORM\Column(type: Types::DATE_MUTABLE)]
@@ -62,20 +64,25 @@ class Order implements Stringable {
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank]
+    #[Assert\Length(max: 255)]
     private string $street;
 
     // The import stores a missing house number as empty, and parents cannot enter one.
     #[ORM\Column(type: Types::STRING)]
+    #[Assert\Length(max: 255)]
     private string $houseNumber;
 
     #[ORM\Column(type: Types::INTEGER, nullable: true)]
+    #[Assert\Range(min: 0, max: 2147483647)]
     private ?int $plz = null;
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank]
+    #[Assert\Length(max: 255)]
     private string $city;
 
     #[ORM\Column(type: Types::STRING, nullable: true)]
+    #[Assert\Length(max: 255)]
     private ?string $busCompanyCustomerId = null;
 
     #[ORM\ManyToOne(targetEntity: PaymentInterval::class)]

@@ -2,6 +2,7 @@
 
 namespace App\Doctrine;
 
+use App\Audit\AuditSecurityProvider;
 use App\Entity\Order;
 use App\Entity\StudentSibling;
 use App\FareLevel\FareLevelSetter;
@@ -17,7 +18,8 @@ use Doctrine\ORM\UnitOfWork;
  * first name, the birthday, the city, the siblings or the school year. The first name orders siblings born on the same
  * day. Otherwise changed settings, such as the effective date of the next school year, would change running orders, for
  * example when only the account of an order changes. The settings belong to the school year parents order for, so
- * orders of other school years are never assigned anew. The school chooses their ticket and fare level.
+ * orders of other school years are never assigned anew. The school chooses their ticket and fare level, and it sets
+ * them itself when it changes an order through the API.
  */
 #[AsDoctrineListener(event: Events::onFlush)]
 readonly class OrderPlacedEventSubscriber {
@@ -27,12 +29,17 @@ readonly class OrderPlacedEventSubscriber {
     public function __construct(
         private TicketManager $ticketManager,
         private FareLevelSetter $fareLevelSetter,
-        private OrderSettings $orderSettings
+        private OrderSettings $orderSettings,
+        private AuditSecurityProvider $originProvider
     ) {
 
     }
 
     public function onFlush(OnFlushEventArgs $eventArgs): void {
+        if($this->originProvider->getOrigin() === AuditSecurityProvider::Api) {
+            return;
+        }
+
         $em = $eventArgs->getObjectManager();
         $uow = $em->getUnitOfWork();
 
