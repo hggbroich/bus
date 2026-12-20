@@ -85,6 +85,13 @@ class OrderUpdate {
 
     public int $fareLevelId;
 
+    /**
+     * Always the whole list. Entries missing in it are removed.
+     *
+     * @var SiblingUpdate[]
+     */
+    public array $siblings;
+
     public string $depositorFirstname;
 
     public string $depositorLastname;

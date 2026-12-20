@@ -5,9 +5,11 @@ namespace App\Api;
 use App\Entity\Country;
 use App\Entity\School;
 use App\Entity\Stop;
+use App\Entity\Student;
 use App\Repository\CountryRepositoryInterface;
 use App\Repository\SchoolRepositoryInterface;
 use App\Repository\StopRepositoryInterface;
+use App\Repository\StudentRepositoryInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Validator\Constraints\Choice;
 use Symfony\Component\Validator\ConstraintViolationList;
@@ -24,6 +26,7 @@ readonly class ReferenceResolver {
         private CountryRepositoryInterface $countryRepository,
         private SchoolRepositoryInterface $schoolRepository,
         private StopRepositoryInterface $stopRepository,
+        private StudentRepositoryInterface $studentRepository,
         private EntityManagerInterface $em
     ) {
 
@@ -35,6 +38,10 @@ readonly class ReferenceResolver {
 
     public function stop(string $externalId, string $path, ConstraintViolationList $violations): Stop|null {
         return $this->found($this->stopRepository->findOneByExternalId($externalId), 'Diese Haltestelle kennt das Portal nicht.', $path, $violations);
+    }
+
+    public function student(string $externalId, string $path, ConstraintViolationList $violations): Student|null {
+        return $this->found($this->studentRepository->findOneByExternalId($externalId), 'Diesen Schüler kennt das Portal nicht.', $path, $violations);
     }
 
     /**

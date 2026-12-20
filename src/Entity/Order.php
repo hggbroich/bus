@@ -32,6 +32,8 @@ class Order implements Stringable {
     use IdTrait;
     use UuidTrait;
 
+    public const string SIBLING_IS_STUDENT_ERROR = 'dd789c30-bbdf-4495-a556-ac51656834c0';
+
     #[ORM\ManyToOne(targetEntity: Student::class, inversedBy: 'orders')]
     #[ORM\JoinColumn(onDelete: 'CASCADE')]
     private Student $student;
@@ -574,6 +576,7 @@ class Order implements Stringable {
             if(isset($this->student) && $sibling->refersTo($this->student)) {
                 $context->buildViolation('The student cannot be listed as their own sibling.')
                     ->atPath($path)
+                    ->setCode(self::SIBLING_IS_STUDENT_ERROR)
                     ->addViolation();
                 continue;
             }
@@ -582,6 +585,7 @@ class Order implements Stringable {
                 if($other->isSameChildAs($sibling)) {
                     $context->buildViolation('The sibling is listed more than once.')
                         ->atPath($path)
+                        ->setCode(Assert\Unique::IS_NOT_UNIQUE)
                         ->addViolation();
                     continue 2;
                 }

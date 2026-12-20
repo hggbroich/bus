@@ -67,6 +67,7 @@ readonly class OrderChanger {
 
     public function __construct(
         private ReferenceResolver $resolver,
+        private SiblingsChanger $siblingsChanger,
         private CityRepositoryInterface $cityRepository,
         private FareLevelRepositoryInterface $fareLevelRepository,
         private PhoneNumberUtil $phoneNumberUtil,
@@ -158,6 +159,10 @@ readonly class OrderChanger {
                 $this->propertyAccessor->setValue($order, $field, $value);
                 $changed[] = $field;
             }
+        }
+
+        if(isset($update->siblings)) {
+            $violations->addAll($this->siblingsChanger->apply($update->siblings, $order));
         }
 
         if(isset($update->depositorPhoneNumber)) {
