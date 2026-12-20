@@ -97,12 +97,12 @@ class OrderVoter extends Voter {
         }
 
         foreach($user->getAssociatedStudents() as $associatedStudent) {
-            if($associatedStudent->getId() === $student->getId() && $this->orderRepository->findForStudentInRange($associatedStudent, $this->orderSettings->windowStart, $this->orderSettings->windowEnd) !== null) {
-                return false;
+            if($associatedStudent->getId() === $student->getId()) {
+                return $this->orderRepository->findForStudentInRange($associatedStudent, $this->orderSettings->windowStart, $this->orderSettings->windowEnd) === null;
             }
         }
 
-        return true;
+        return false;
     }
 
     private function canView(Order $order, TokenInterface $token): bool {
@@ -131,7 +131,12 @@ class OrderVoter extends Voter {
         }
 
         $now = $this->clock->now();
-        return $this->orderSettings->windowStart <= $now && $now <= $this->orderSettings->windowEnd;
+        if(!($this->orderSettings->windowStart <= $now && $now <= $this->orderSettings->windowEnd)) {
+            return false;
+        }
+
+        // Orders of previous windows must stay as they are
+        return $this->orderSettings->windowStart <= $order->getCreatedAt() && $order->getCreatedAt() <= $this->orderSettings->windowEnd;
     }
 
     private function canRemove(Order $order, TokenInterface $token): bool {
