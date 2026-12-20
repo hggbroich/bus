@@ -3,10 +3,12 @@
 namespace App\Api;
 
 use App\ApiResource\OrderUpdate;
+use App\Entity\FareLevel;
 use App\Entity\Gender;
 use App\Entity\Order;
+use App\Entity\PaymentInterval;
+use App\Entity\Ticket;
 use App\Repository\CityRepositoryInterface;
-use App\Repository\CountryRepositoryInterface;
 use App\Repository\FareLevelRepositoryInterface;
 use App\UI\IbanUtils;
 use libphonenumber\NumberParseException;
@@ -31,6 +33,8 @@ readonly class OrderChanger {
 
     public const string CITY_WITHOUT_FARE_LEVEL_ERROR = '5f0d6a3e-2c8b-4e47-9b1a-7d4c2e9f8a61';
 
+    public const string TICKET_DOES_NOT_FIT_ERROR = '84334942-2b02-42ea-b3a3-d18112eae194';
+
     private const array TextFields = [
         'firstname', 'lastname', 'street', 'houseNumber', 'city',
         'depositorFirstname', 'depositorLastname', 'depositorStreet', 'depositorHouseNumber', 'depositorCity', 'depositorEmail'
@@ -49,13 +53,21 @@ readonly class OrderChanger {
         'iban' => [ 'iban' ]
     ];
 
+    /**
+     * References are written flat, by the key the school knows.
+     */
     private const array ApiFields = [
-        'depositorCountry' => 'depositorCountryIsoCode'
+        'depositorCountry' => 'depositorCountryIsoCode',
+        'stop' => 'stopExternalId',
+        'publicSchool' => 'publicSchoolNumber',
+        'paymentInterval' => 'paymentIntervalId',
+        'ticket' => 'ticketId',
+        'fareLevel' => 'fareLevelId'
     ];
 
     public function __construct(
+        private ReferenceResolver $resolver,
         private CityRepositoryInterface $cityRepository,
-        private CountryRepositoryInterface $countryRepository,
         private FareLevelRepositoryInterface $fareLevelRepository,
         private PhoneNumberUtil $phoneNumberUtil,
         private PropertyAccessorInterface $propertyAccessor,
@@ -69,6 +81,7 @@ readonly class OrderChanger {
         $changed = [ ];
         $depositorPlz = $order->getDepositorPlz();
         $city = $order->getCity();
+        $publicSchool = $order->getPublicSchool();
 
         foreach(self::TextFields as $field) {
             if(isset($update->$field)) {
@@ -115,22 +128,35 @@ readonly class OrderChanger {
             }
         }
 
-        // Unlike the other fields, the customer ID may be cleared. An empty one is cleared too, as reading shows it as
-        // null.
+        // An empty customer ID is cleared as well, as reading shows a missing one as null.
         if(ApiValues::isSent($update, 'busCompanyCustomerId')) {
             $customerId = StringUtil::trim($update->busCompanyCustomerId ?? '');
             $order->setBusCompanyCustomerId($customerId === '' ? null : $customerId);
             $changed[] = 'busCompanyCustomerId';
         }
 
-        if(isset($update->depositorCountryIsoCode)) {
-            $country = $this->countryRepository->findOneByIsoCode($update->depositorCountryIsoCode);
+        $references = [
+            'depositorCountryIsoCode' => fn(string $isoCode) => $this->resolver->country($isoCode, 'depositorCountryIsoCode', $violations),
+            'stopExternalId' => fn(string $externalId) => $this->resolver->stop($externalId, 'stopExternalId', $violations),
+            'publicSchoolNumber' => fn(int $schoolNumber) => $this->resolver->school($schoolNumber, 'publicSchoolNumber', $violations),
+            'paymentIntervalId' => fn(int $id) => $this->resolver->byId(PaymentInterval::class, $id, 'Diese Zahlweise kennt das Portal nicht.', 'paymentIntervalId', $violations),
+            'ticketId' => fn(int $id) => $this->resolver->byId(Ticket::class, $id, 'Dieses Ticket kennt das Portal nicht.', 'ticketId', $violations),
+            'fareLevelId' => fn(int $id) => $this->resolver->byId(FareLevel::class, $id, 'Diese Preisstufe kennt das Portal nicht.', 'fareLevelId', $violations)
+        ];
 
-            if($country === null) {
-                $violations->add(ApiValues::violation('Dieses Land kennt das Portal nicht.', 'depositorCountryIsoCode', Choice::NO_SUCH_CHOICE_ERROR));
-            } else {
-                $order->setDepositorCountry($country);
-                $changed[] = 'depositorCountry';
+        foreach($references as $apiField => $find) {
+            if(!ApiValues::isSent($update, $apiField)) {
+                continue;
+            }
+
+            // A reference sent as null is cleared. A key the portal does not know is reported by the resolver.
+            $key = $update->$apiField;
+            $value = $key === null ? null : $find($key);
+
+            if($key === null || $value !== null) {
+                $field = array_search($apiField, self::ApiFields, true);
+                $this->propertyAccessor->setValue($order, $field, $value);
+                $changed[] = $field;
             }
         }
 
@@ -142,6 +168,11 @@ readonly class OrderChanger {
         if(isset($update->iban)) {
             $order->setIban(IbanUtils::normalize($update->iban));
             $changed[] = 'iban';
+        }
+
+        if(count(array_intersect([ 'ticket', 'paymentInterval' ], $changed)) > 0 && !$this->ticketFitsPaymentInterval($order)) {
+            $field = in_array('ticket', $changed, true) ? 'ticketId' : 'paymentIntervalId';
+            $violations->add(ApiValues::violation('Dieses Ticket gibt es nicht in dieser Zahlweise.', $field, self::TICKET_DOES_NOT_FIT_ERROR));
         }
 
         foreach($changed as $field) {
@@ -158,6 +189,12 @@ readonly class OrderChanger {
 
         if($order->getDepositorPlz() !== $depositorPlz && !isset($update->depositorCity) && !$this->depositorCityFitsPlz($order)) {
             $violations->add(ApiValues::violation('Zu dieser Postleitzahl gehört ein anderer Ort. Bitte den Ort mitsenden.', 'depositorCity', Choice::NO_SUCH_CHOICE_ERROR));
+        }
+
+        // A confirmed distance belongs to the public school it was measured to. Without one sent along, the distance to
+        // another school is not confirmed yet.
+        if($order->getPublicSchool() !== $publicSchool && !ApiValues::isSent($update, 'confirmedDistanceToPublicSchool')) {
+            $order->setConfirmedDistanceToPublicSchool(0.0);
         }
 
         // The portal looks up the fare level by the city when the school office later changes the student, the city or the
@@ -180,6 +217,27 @@ readonly class OrderChanger {
         $city = $this->cityRepository->findByPlz($order->getDepositorPlz());
 
         return $city === null || $city->getName() === $order->getDepositorCity();
+    }
+
+    /**
+     * A ticket without payment intervals has the same product for each. Otherwise the export needs the product of the
+     * payment interval of the order, and would fall back to the default product without notice.
+     */
+    private function ticketFitsPaymentInterval(Order $order): bool {
+        $ticket = $order->getTicket();
+        $paymentInterval = $order->getPaymentInterval();
+
+        if($ticket === null || $paymentInterval === null || $ticket->getPaymentIntervals()->isEmpty()) {
+            return true;
+        }
+
+        foreach($ticket->getPaymentIntervals() as $ticketPaymentInterval) {
+            if($ticketPaymentInterval->getPaymentInterval()->getId() === $paymentInterval->getId()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

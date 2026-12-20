@@ -575,6 +575,20 @@ class OrderPagesTest extends FunctionalTestCase {
     }
 
     /**
+     * The fare level depends on the city only. A change of the siblings keeps the one the school has chosen.
+     */
+    public function testChangeOfSiblingsKeepsFareLevel(): void {
+        $id = $this->createOrder()->getId();
+        $this->assignOtherTicketAndFareLevel($id);
+        $before = $this->fetchOrderRow($id);
+
+        $this->submitEditForm($id, [ 'order[siblings][0][firstname]' => 'Lena-Marie' ]);
+        self::assertResponseRedirects();
+
+        $this->assertSame($before['fare_level_id'], $this->fetchOrderRow($id)['fare_level_id']);
+    }
+
+    /**
      * A correction the school makes in the order stays when parents edit the order afterwards. Apart from what parents
      * enter themselves, all data of the order stays as corrected.
      */

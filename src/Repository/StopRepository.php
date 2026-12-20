@@ -23,6 +23,11 @@ class StopRepository extends AbstractTransactionalRepository implements StopRepo
     }
 
     #[Override]
+    public function findOneByExternalId(string $externalId): ?Stop {
+        return $this->em->getRepository(Stop::class)->findOneBy([ 'externalId' => $externalId ]);
+    }
+
+    #[Override]
     public function persist(Stop $stop): void {
         $this->em->persist($stop);
         $this->flushIfNotInTransaction();

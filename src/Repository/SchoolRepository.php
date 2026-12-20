@@ -25,6 +25,11 @@ class SchoolRepository extends AbstractTransactionalRepository implements School
     }
 
     #[Override]
+    public function findAllBySchoolNumber(int $schoolNumber): array {
+        return $this->em->getRepository(School::class)->findBy([ 'schoolNumber' => $schoolNumber ]);
+    }
+
+    #[Override]
     public function findById(int $id): ?School {
         return $this->em->getRepository(School::class)->findOneBy(['id' => $id]);
     }

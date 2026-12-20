@@ -3,13 +3,19 @@
 namespace App\Tests\Functional\Api;
 
 use App\Api\OrderChanger;
+use App\Api\ReferenceResolver;
+use App\Entity\FareLevel;
+use App\Entity\PaymentInterval;
+use App\Entity\School;
+use App\Entity\Stop;
+use App\Entity\Ticket;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Validator\Constraints\Choice;
 use Symfony\Component\Validator\Constraints\Date;
 
 /**
- * The school changes the data of the child of an order. The school sets ticket and fare level itself, so the portal
- * does not assign them anew when data they depend on changes through the API.
+ * The school changes the data of the child, ticket and fare level of an order. References are sent by the key the
+ * school knows. The school sets ticket and fare level itself, so the portal checks them but does not assign them anew.
  */
 class PatchOrderDataTest extends WriteApiTestCase {
 
@@ -108,6 +114,110 @@ class PatchOrderDataTest extends WriteApiTestCase {
         $this->assertSame([ 'confirmedDistanceToSchool' ], $this->violatedFields());
     }
 
+    public function testReferencesAreChanged(): void {
+        $id = $this->createOrder()->getId();
+        $stop = new Stop()->setExternalId('S2')->setName('Alsdorf Markt')->setLatitude(50.87)->setLongitude(6.17);
+        $this->em()->persist($stop);
+        $this->em()->flush();
+
+        $this->patch($id, [ 'checksum' => $this->readChecksum(), 'stopExternalId' => 'S2', 'publicSchoolNumber' => null, 'paymentIntervalId' => null ]);
+
+        self::assertResponseStatusCodeSame(200);
+        $row = $this->fetchOrderRow($id);
+        $this->assertSame([ $stop->getId(), null, null ], [ $row['stop_id'], $row['public_school_id'], $row['payment_interval_id'] ]);
+    }
+
+    /**
+     * A confirmed distance belongs to its public school, so it stays only if the school sends one along with the school.
+     */
+    public function testConfirmedDistanceIsResetIfOnlyPublicSchoolChanges(): void {
+        $id = $this->createOrder()->getId();
+        $this->assignPrimarySchoolAsPublicSchool('90002');
+
+        $this->patch($id, [ 'checksum' => $this->readChecksum(), 'publicSchoolNumber' => 990003 ]);
+
+        self::assertResponseStatusCodeSame(200);
+        $this->assertSame(0.0, $this->fetchOrderRow($id)['confirmed_distance_to_public_school']);
+    }
+
+    public function testPublicSchoolIsFoundBySchoolNumber(): void {
+        $id = $this->createOrder()->getId();
+        $school = $this->assignPrimarySchoolAsPublicSchool('90002');
+
+        $this->patch($id, [ 'checksum' => $this->readChecksum(), 'publicSchoolNumber' => 990003 ]);
+
+        self::assertResponseStatusCodeSame(200);
+        $this->assertSame($school->getId(), $this->fetchOrderRow($id)['public_school_id']);
+    }
+
+    /**
+     * The school number is not unique in the portal, so the portal cannot choose between two schools.
+     */
+    public function testSchoolNumberOfTwoSchoolsIsRejected(): void {
+        $id = $this->createOrder()->getId();
+        $this->em()->persist(new School()->setSchoolNumber(990002)->setName('Zweite Schule')->setAddress('Weg 1')->setPlz(52477)->setCity('Alsdorf'));
+        $this->em()->flush();
+
+        $this->patch($id, [ 'checksum' => $this->readChecksum(), 'publicSchoolNumber' => 990002 ]);
+
+        self::assertResponseStatusCodeSame(422);
+        $this->assertSame([ 'publicSchoolNumber' ], $this->violatedFields());
+        $this->assertSame([ ReferenceResolver::AMBIGUOUS_SCHOOL_NUMBER_ERROR ], array_column($this->responseJson()['violations'], 'code'));
+    }
+
+    public function testTicketAndFareLevelAreSetBySchool(): void {
+        $id = $this->createOrder()->getId();
+        $ticket = $this->em()->getRepository(Ticket::class)->findOneBy([ 'name' => '2. Kind' ]);
+        $fareLevel = $this->em()->getRepository(FareLevel::class)->findOneBy([ 'city' => 'Alsdorf' ]);
+
+        $this->patch($id, [ 'checksum' => $this->readChecksum(), 'ticketId' => $ticket->getId(), 'fareLevelId' => $fareLevel->getId() ]);
+
+        self::assertResponseStatusCodeSame(200);
+        $row = $this->fetchOrderRow($id);
+        $this->assertSame([ $ticket->getId(), $fareLevel->getId() ], [ $row['ticket_id'], $row['fare_level_id'] ]);
+    }
+
+    /**
+     * The export takes the product of the ticket for the payment interval of the order, so the ticket must offer it.
+     */
+    public function testPaymentIntervalMustFitTicket(): void {
+        $id = $this->createOrder()->getId();
+        $yearly = $this->addPaymentInterval('jährlich');
+
+        $this->patch($id, [ 'checksum' => $this->readChecksum(), 'paymentIntervalId' => $yearly->getId() ]);
+
+        self::assertResponseStatusCodeSame(422);
+        $this->assertSame([ 'paymentIntervalId' ], $this->violatedFields());
+        $this->assertSame([ OrderChanger::TICKET_DOES_NOT_FIT_ERROR ], array_column($this->responseJson()['violations'], 'code'));
+    }
+
+    public function testTicketMustFitPaymentInterval(): void {
+        $id = $this->createOrder()->getId();
+        $yearly = $this->addPaymentInterval('jährlich');
+        $ticket = $this->em()->getRepository(Ticket::class)->findOneBy([ 'name' => '2. Kind' ]);
+
+        $this->patch($id, [ 'checksum' => $this->readChecksum(), 'paymentIntervalId' => $yearly->getId(), 'ticketId' => $ticket->getId() ]);
+
+        self::assertResponseStatusCodeSame(422);
+        $this->assertSame([ 'ticketId' ], $this->violatedFields());
+    }
+
+    /**
+     * A ticket without payment intervals has the same product for each.
+     */
+    public function testTicketWithoutPaymentIntervalsFitsEach(): void {
+        $id = $this->createOrder()->getId();
+        $yearly = $this->addPaymentInterval('jährlich');
+        $ticket = new Ticket()->setName('Einzelticket')->setDescription('Ticket ohne Zahlweisen')->setPriority(5)->setDefaultExternalId('T5');
+        $this->em()->persist($ticket);
+        $this->em()->flush();
+
+        $this->patch($id, [ 'checksum' => $this->readChecksum(), 'paymentIntervalId' => $yearly->getId(), 'ticketId' => $ticket->getId() ]);
+
+        self::assertResponseStatusCodeSame(200);
+        $this->assertSame($ticket->getId(), $this->fetchOrderRow($id)['ticket_id']);
+    }
+
     public function testCustomerIdCanBeCleared(): void {
         $id = $this->createOrder()->getId();
         $this->em()->getConnection()->executeStatement('UPDATE `order` SET bus_company_customer_id = ? WHERE id = ?', [ 'K-4711', $id ]);
@@ -158,7 +268,13 @@ class PatchOrderDataTest extends WriteApiTestCase {
             'empty city' => [ 'city', '' ],
             'first name as null' => [ 'firstname', null ],
             'negative distance' => [ 'confirmedDistanceToSchool', -0.5 ],
-            'too long customer ID' => [ 'busCompanyCustomerId', str_repeat('1', 256) ]
+            'too long customer ID' => [ 'busCompanyCustomerId', str_repeat('1', 256) ],
+            'unknown stop' => [ 'stopExternalId', 'S9' ],
+            'unknown public school' => [ 'publicSchoolNumber', 123456 ],
+            'unknown payment interval' => [ 'paymentIntervalId', 999999 ],
+            'unknown ticket' => [ 'ticketId', 999999 ],
+            'unknown fare level' => [ 'fareLevelId', 999999 ],
+            'ticket as null' => [ 'ticketId', null ]
         ];
     }
 
@@ -178,9 +294,21 @@ class PatchOrderDataTest extends WriteApiTestCase {
     public function testCodesNameKindOfFault(): void {
         $id = $this->createOrder()->getId();
 
-        $this->patch($id, [ 'checksum' => $this->readChecksum(), 'birthday' => '04.03.2012', 'gender' => 'w' ]);
+        $this->patch($id, [ 'checksum' => $this->readChecksum(), 'birthday' => '04.03.2012', 'gender' => 'w', 'ticketId' => 999999 ]);
 
         self::assertResponseStatusCodeSame(422);
-        $this->assertSame([ Date::INVALID_FORMAT_ERROR, Choice::NO_SUCH_CHOICE_ERROR ], array_column($this->responseJson()['violations'], 'code'));
+        $this->assertSame(
+            [ Date::INVALID_FORMAT_ERROR, Choice::NO_SUCH_CHOICE_ERROR, Choice::NO_SUCH_CHOICE_ERROR ],
+            array_column($this->responseJson()['violations'], 'code')
+        );
+    }
+
+    private function addPaymentInterval(string $name): PaymentInterval {
+        $paymentInterval = new PaymentInterval();
+        $paymentInterval->name = $name;
+        $this->em()->persist($paymentInterval);
+        $this->em()->flush();
+
+        return $paymentInterval;
     }
 }

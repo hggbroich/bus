@@ -68,9 +68,22 @@ class OrderUpdate {
 
     public string|null $busCompanyCustomerId;
 
+    public string|null $stopExternalId;
+
+    public int|null $publicSchoolNumber;
+
     public float $confirmedDistanceToSchool;
 
     public float $confirmedDistanceToPublicSchool;
+
+    /**
+     * Payment interval, ticket and fare level are catalogs of the portal, so their id as in reading is the key.
+     */
+    public int|null $paymentIntervalId;
+
+    public int $ticketId;
+
+    public int $fareLevelId;
 
     public string $depositorFirstname;
 
