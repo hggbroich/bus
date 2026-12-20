@@ -2,30 +2,13 @@
 
 namespace App\Tests\Functional\Api;
 
-use App\Entity\ApiAccessToken;
-use App\Entity\User;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-class GetFunctionsActionTest extends ApiTestCase {
-
-    private const string WRITE_TOKEN = 'write-token-for-tests';
+class GetFunctionsActionTest extends WriteApiTestCase {
 
     private const array Requests = [
         'changeOrders' => [ 'PATCH', '/api/orders/0' ]
     ];
-
-    protected function setUp(): void {
-        parent::setUp();
-
-        $this->em()->persist(
-            new ApiAccessToken()
-                ->setUser($this->em()->getRepository(User::class)->findOneBy([ 'username' => 'api@example.com' ]))
-                ->setAccessToken(self::WRITE_TOKEN)
-                ->setDescription('Token zum Schreiben')
-                ->setCanWrite(true)
-        );
-        $this->em()->flush();
-    }
 
     /**
      * The software of the school looks for these names, so they must not change.
@@ -56,7 +39,7 @@ class GetFunctionsActionTest extends ApiTestCase {
         $this->client->request('GET', '/api/functions', server: [ 'HTTP_AUTHORIZATION' => sprintf('Bearer %s', $token) ]);
 
         self::assertResponseStatusCodeSame(200);
-        $this->assertSame($allowed, array_keys(json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR), true, true));
+        $this->assertSame($allowed, array_keys($this->responseJson(), true, true));
     }
 
     /**

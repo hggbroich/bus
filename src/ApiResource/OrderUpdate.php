@@ -14,8 +14,9 @@ use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Changes of an order through the API. Fields the API does not know are reported like faulty ones, so the school never
- * takes an ignored field for a saved one.
+ * Changes of an order through the API. Only fields sent change, so the fields of the order have no default and stay
+ * unset when missing. Fields the API does not know are reported like faulty ones, so the school never takes an ignored
+ * field for a saved one.
  */
 #[ApiResource(
     shortName: 'Order',
@@ -42,6 +43,32 @@ class OrderUpdate {
      */
     #[Assert\NotBlank(message: 'Bitte die Prüfsumme aus dem letzten Abruf mitschicken.')]
     public string|null $checksum = null;
+
+    public string $depositorFirstname;
+
+    public string $depositorLastname;
+
+    /**
+     * Only the date counts. Sent without time and zone, it cannot shift to another day.
+     */
+    public string $depositorBirthday;
+
+    public string $depositorStreet;
+
+    public string $depositorHouseNumber;
+
+    public int $depositorPlz;
+
+    public string $depositorCity;
+
+    /**
+     * References are written flat, by the key the school knows.
+     */
+    public string $depositorCountryIsoCode;
+
+    public string $depositorPhoneNumber;
+
+    public string $depositorEmail;
 
     /**
      * The id comes from the URL. The serializer ignores it, so an id sent in the body is reported like an unknown field.

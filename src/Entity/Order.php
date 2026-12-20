@@ -125,10 +125,12 @@ class Order implements Stringable {
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank]
+    #[Assert\Length(max: 255)]
     private string $depositorFirstname;
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank]
+    #[Assert\Length(max: 255)]
     private string $depositorLastname;
 
     #[ORM\Column(type: Types::DATE_MUTABLE)]
@@ -138,20 +140,24 @@ class Order implements Stringable {
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank]
+    #[Assert\Length(max: 255)]
     #[CustomAssert\Street(plzPropertyPath: 'depositorPlz')]
     private string $depositorStreet;
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank]
+    #[Assert\Length(max: 255)]
     private string $depositorHouseNumber;
 
     #[ORM\Column(type: Types::INTEGER, nullable: true)]
     #[Assert\NotNull]
+    #[Assert\Range(min: 0, max: 2147483647)]
     #[CustomAssert\Plz(countryPropertyName: 'depositorCountry')]
     private int|null $depositorPlz = null;
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank]
+    #[Assert\Length(max: 255)]
     private string $depositorCity;
 
     #[ORM\ManyToOne(targetEntity: Country::class)]
@@ -161,11 +167,13 @@ class Order implements Stringable {
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank]
+    #[Assert\Length(max: 255)]
     #[PhoneNumber]
     private string $depositorPhoneNumber;
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank]
+    #[Assert\Length(max: 255)]
     #[Assert\Email]
     private string $depositorEmail;
 

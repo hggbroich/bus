@@ -79,6 +79,7 @@ class StreetValidator extends ConstraintValidator {
             ->buildViolation($constraint->message)
             ->setParameter('{{ name }}', $value)
             ->setParameter('{{ related }}', implode(', ', $related))
-            ->addViolation();
+            ->setCode(Street::UNKNOWN_STREET_ERROR)
+                ->addViolation();
     }
 }

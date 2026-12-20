@@ -2,30 +2,13 @@
 
 namespace App\Tests\Functional\Api;
 
-use App\Entity\ApiAccessToken;
-use App\Entity\User;
 use Doctrine\DBAL\DriverManager;
 use Symfony\Component\Validator\Constraints\Collection;
 
 /**
  * Writing needs a token with the right to write and the checksum of the last read. Errors come as problem details.
  */
-class PatchOrderTest extends ApiTestCase {
-
-    private const string WRITE_TOKEN = 'write-token-for-tests';
-
-    protected function setUp(): void {
-        parent::setUp();
-
-        $this->em()->persist(
-            new ApiAccessToken()
-                ->setUser($this->em()->getRepository(User::class)->findOneBy([ 'username' => 'api@example.com' ]))
-                ->setAccessToken(self::WRITE_TOKEN)
-                ->setDescription('Token zum Schreiben')
-                ->setCanWrite(true)
-        );
-        $this->em()->flush();
-    }
+class PatchOrderTest extends WriteApiTestCase {
 
     public function testRequestWithoutTokenIsRejected(): void {
         $id = $this->createOrder()->getId();
@@ -76,7 +59,7 @@ class PatchOrderTest extends ApiTestCase {
         $this->patch($id, [ ]);
 
         self::assertResponseStatusCodeSame(422);
-        $this->assertSame([ 'checksum' ], array_column($this->responseJson()['violations'], 'propertyPath'));
+        $this->assertSame([ 'checksum' ], $this->violatedFields());
     }
 
     public function testChecksumOfWrongTypeIsRejected(): void {
@@ -85,16 +68,16 @@ class PatchOrderTest extends ApiTestCase {
         $this->patch($id, [ 'checksum' => 5 ]);
 
         self::assertResponseStatusCodeSame(422);
-        $this->assertSame([ 'checksum' ], array_column($this->responseJson()['violations'], 'propertyPath'));
+        $this->assertSame([ 'checksum' ], $this->violatedFields());
     }
 
     public function testUnknownFieldIsRejected(): void {
         $id = $this->createOrder()->getId();
 
-        $this->patch($id, [ 'checksum' => $this->readChecksum(), 'iban' => self::OTHER_IBAN ]);
+        $this->patch($id, [ 'checksum' => $this->readChecksum(), 'encryptedIban' => 'abc' ]);
 
         self::assertResponseStatusCodeSame(422);
-        $this->assertSame([ 'iban' ], array_column($this->responseJson()['violations'], 'propertyPath'));
+        $this->assertSame([ 'encryptedIban' ], $this->violatedFields());
         $this->assertSame([ Collection::NO_SUCH_FIELD_ERROR ], array_column($this->responseJson()['violations'], 'code'));
     }
 
@@ -110,10 +93,10 @@ class PatchOrderTest extends ApiTestCase {
     public function testAllFaultyFieldsAreListed(): void {
         $id = $this->createOrder()->getId();
 
-        $this->patch($id, [ 'checksum' => 5, 'iban' => self::OTHER_IBAN ]);
+        $this->patch($id, [ 'checksum' => 5, 'encryptedIban' => 'abc' ]);
 
         self::assertResponseStatusCodeSame(422);
-        $this->assertSame([ 'checksum', 'iban' ], array_column($this->responseJson()['violations'], 'propertyPath'));
+        $this->assertSame([ 'checksum', 'encryptedIban' ], $this->violatedFields());
     }
 
     /**
@@ -155,23 +138,5 @@ class PatchOrderTest extends ApiTestCase {
         $this->patch($id, [ 'checksum' => $this->readChecksum() ], contentType: 'application/json');
 
         self::assertResponseStatusCodeSame(415);
-    }
-
-    private function readChecksum(): string {
-        return $this->requestApi('/api/orders?start=2000-01-01&end=2100-12-31')[0]['checksum'];
-    }
-
-    private function patch(int $id, array $body, string|null $token = self::WRITE_TOKEN, string $contentType = 'application/merge-patch+json'): void {
-        $server = [ 'CONTENT_TYPE' => $contentType, 'HTTP_ACCEPT' => 'application/json' ];
-
-        if($token !== null) {
-            $server['HTTP_AUTHORIZATION'] = sprintf('Bearer %s', $token);
-        }
-
-        $this->client->request('PATCH', sprintf('/api/orders/%d', $id), server: $server, content: json_encode((object)$body, JSON_THROW_ON_ERROR));
-    }
-
-    private function responseJson(): array {
-        return json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
     }
 }

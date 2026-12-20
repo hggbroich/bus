@@ -4,7 +4,9 @@ namespace App\Api\State;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use ApiPlatform\Validator\Exception\ValidationException;
 use App\Api\Checksum;
+use App\Api\OrderChanger;
 use App\Api\OrderSerializationContext;
 use App\ApiResource\OrderUpdate;
 use App\Doctrine\LockingTransaction;
@@ -34,6 +36,7 @@ readonly class OrderUpdateProcessor implements ProcessorInterface {
         private EntityManagerInterface $em,
         private OrderRepositoryInterface $orderRepository,
         private Checksum $checksum,
+        private OrderChanger $orderChanger,
         private SerializerInterface $serializer
     ) {
 
@@ -51,6 +54,12 @@ readonly class OrderUpdateProcessor implements ProcessorInterface {
 
                 if(!hash_equals($this->checksum->forOrder($order), $data->checksum)) {
                     throw new PreconditionFailedHttpException('Die Bestellung wurde inzwischen geändert. Bitte neu abrufen.');
+                }
+
+                $violations = $this->orderChanger->apply($data, $order);
+
+                if(count($violations) > 0) {
+                    throw new ValidationException($violations);
                 }
 
                 $this->em->flush();
