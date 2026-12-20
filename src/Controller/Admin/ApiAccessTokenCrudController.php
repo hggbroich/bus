@@ -32,10 +32,7 @@ class ApiAccessTokenCrudController extends AbstractCrudController
     public function configureFields(string $pageName): iterable {
         return [
             AssociationField::new('user', 'Benutzer'),
-            TextField::new('description', 'Beschreibung'),
-            TextField::new('accessToken', 'Access-Token')
-                ->setDisabled()
-                ->hideOnIndex()
+            TextField::new('description', 'Beschreibung')
         ];
     }
 }

@@ -9,7 +9,7 @@ class ApiAccessTokenRepository extends AbstractRepository implements ApiAccessTo
 
     #[Override]
     public function findOneByAccessToken(string $accessToken): ?ApiAccessToken {
-        return $this->em->getRepository(ApiAccessToken::class)->findOneBy(['accessToken' => $accessToken]);
+        return $this->em->getRepository(ApiAccessToken::class)->findOneBy(['accessTokenHash' => ApiAccessToken::hash($accessToken)]);
     }
 
     #[Override]
