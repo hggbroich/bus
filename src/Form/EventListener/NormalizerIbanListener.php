@@ -2,6 +2,7 @@
 
 namespace App\Form\EventListener;
 
+use App\UI\IbanUtils;
 use Override;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Form\Event\PreSubmitEvent;
@@ -16,10 +17,7 @@ readonly class NormalizerIbanListener implements EventSubscriberInterface {
             return;
         }
 
-        $value = preg_replace('/\s+/', '', $value);
-        $value = mb_strtoupper($value);
-
-        $event->setData($value);
+        $event->setData(IbanUtils::normalize($value));
     }
 
     #[Override]

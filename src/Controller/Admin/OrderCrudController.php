@@ -15,6 +15,7 @@ use App\Export\OrderBezReg\ExportRequest as BezRegExportRequest;
 use App\Export\OrderBezReg\ExportRequestType as BezRegExportRequestType;
 use App\FareLevel\FareLevelSetter;
 use App\Form\ChooseStudentForOrderType;
+use App\Form\Type\IbanType;
 use App\Order\Check\OrderChecker;
 use App\Order\Continuation\ContinueOrderManager;
 use App\Order\Continuation\ContinueOrdersRequest;
@@ -258,7 +259,7 @@ class OrderCrudController extends AbstractCrudController
                 ->hideOnIndex(),
             FormField::addColumn(6),
             TextField::new('iban', 'IBAN')
-                ->setFormTypeOption('empty_data', '')
+                ->setFormType(IbanType::class)
                 ->setHelp('Die IBAN nach dem Abschicken des Formulars verschlüsselt und liegt online nicht mehr im Klartext vor. Wenn die IBAN hier nicht geändert wird, bleibt der verschlüsselte Wert erhalten.')
                 ->hideOnIndex(),
             FormField::addColumn(6),

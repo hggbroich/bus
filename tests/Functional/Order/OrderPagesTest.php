@@ -194,6 +194,18 @@ class OrderPagesTest extends FunctionalTestCase {
     }
 
     /**
+     * The check of the IBAN ignores spaces of any kind, so the stored IBAN must not contain any either.
+     */
+    public function testIbanIsStoredWithoutSpacesOfAnyKind(): void {
+        $id = $this->createOrder()->getId();
+
+        $this->submitEditForm($id, [ 'order[iban]' => "de02\u{00A0}1203\u{202F}0000\u{200B}0000 2020 51" ]);
+
+        self::assertResponseRedirects();
+        $this->assertSame(self::OTHER_IBAN, $this->decrypt($this->fetchOrderRow($id)['encrypted_iban']));
+    }
+
+    /**
      * Ticket and fare level stay as ordered, unless data they depend on changes.
      */
     public function testEditingIbanKeepsTicketAndFareLevel(): void {

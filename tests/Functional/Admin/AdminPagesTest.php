@@ -179,6 +179,21 @@ class AdminPagesTest extends FunctionalTestCase {
         $this->assertSame($encryptedIban, $this->fetchOrderRow($id)['encrypted_iban']);
     }
 
+    /**
+     * The IBAN is stored as the parents enter it, without spaces of any kind and in capitals.
+     */
+    public function testIbanIsStoredWithoutSpaces(): void {
+        $id = $this->createOrder()->getId();
+
+        $crawler = $this->client->request('GET', sprintf('/admin/order/%d/edit', $id));
+        $this->client->submit($crawler->filter('form[name="Order"]')->form([ 'Order[iban]' => "de02 1203\u{00A0}0000\u{202F}0000 2020 51" ]));
+
+        self::assertResponseRedirects();
+        $row = $this->fetchOrderRow($id);
+        $this->assertSame(self::OTHER_IBAN, $this->decrypt($row['encrypted_iban']));
+        $this->assertSame(self::OTHER_IBAN_PREVIEW, $row['iban']);
+    }
+
     public function testCreateOrder(): void {
         $crawler = $this->client->request('GET', '/admin/order/create');
         $this->client->submit($crawler->filter('form[name="choose_student_for_order"]')->form([
