@@ -71,6 +71,11 @@ class OrderUpdate {
     public string $depositorEmail;
 
     /**
+     * The full IBAN, so the portal checks and encrypts it as an input of the parents.
+     */
+    public string $iban;
+
+    /**
      * The id comes from the URL. The serializer ignores it, so an id sent in the body is reported like an unknown field.
      */
     public function __construct(

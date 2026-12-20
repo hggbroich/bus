@@ -46,6 +46,62 @@ class PatchOrderAccountTest extends WriteApiTestCase {
         ]);
     }
 
+    public function testIbanIsEncrypted(): void {
+        $id = $this->createOrder()->getId();
+
+        $this->patch($id, [ 'checksum' => $this->readChecksum(), 'iban' => " de02\u{00A0}1203\u{202F}0000 0000 2020 51 " ]);
+
+        self::assertResponseStatusCodeSame(200);
+        $row = $this->fetchOrderRow($id);
+        $this->assertSame(self::OTHER_IBAN, $this->decrypt($row['encrypted_iban']));
+        $this->assertSame(self::OTHER_IBAN_PREVIEW, $row['iban']);
+        $this->assertSame($row['encrypted_iban'], $this->responseJson()['encryptedIban']);
+        $this->assertSame(AuditSecurityProvider::Api, $row['account_changed_via']);
+    }
+
+    /**
+     * The portal cannot decrypt the IBAN to compare it, so an IBAN sent counts as a change of the account.
+     */
+    public function testSameIbanCountsAsChangeOfAccount(): void {
+        $id = $this->createOrderChangedEarlier();
+
+        $this->patch($id, [ 'checksum' => $this->readChecksum(), 'iban' => self::IBAN ]);
+
+        self::assertResponseStatusCodeSame(200);
+        $this->assertSame(AuditSecurityProvider::Api, $this->fetchOrderRow($id)['account_changed_via']);
+    }
+
+    public function testFaultyIbanIsNotRepeated(): void {
+        $id = $this->createOrder()->getId();
+
+        $this->patch($id, [ 'checksum' => $this->readChecksum(), 'iban' => 'DE00370400440532013000' ]);
+
+        self::assertResponseStatusCodeSame(422);
+        $this->assertStringNotContainsString('0532013000', $this->client->getResponse()->getContent());
+    }
+
+    /**
+     * The log is not encrypted, so it records a new IBAN by the last change of the account only.
+     */
+    public function testIbanIsNotRecorded(): void {
+        $id = $this->createOrderChangedEarlier();
+
+        $this->patch($id, [ 'checksum' => $this->readChecksum(), 'iban' => self::OTHER_IBAN ]);
+
+        self::assertResponseStatusCodeSame(200);
+        $entries = $this->em()->getConnection()->fetchAllAssociative('SELECT * FROM order_audit WHERE object_id = ? AND type = ?', [ (string)$id, 'update' ]);
+        $this->assertCount(1, $entries);
+        $diffs = json_decode($entries[0]['diffs'], true);
+        $this->assertArrayHasKey('accountChangedAt', $diffs);
+        $this->assertArrayNotHasKey('iban', $diffs);
+        $this->assertArrayNotHasKey('encryptedIban', $diffs);
+
+        $log = implode("\n", [ ...array_map('strval', $entries[0]), json_encode($diffs, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ]);
+        foreach([ substr(self::OTHER_IBAN, 4), self::OTHER_IBAN_PREVIEW, $this->fetchOrderRow($id)['encrypted_iban'] ] as $value) {
+            $this->assertStringNotContainsString($value, $log);
+        }
+    }
+
     public function testResponseShowsChangedOrderAsRead(): void {
         $id = $this->createOrder()->getId();
 
@@ -150,7 +206,10 @@ class PatchOrderAccountTest extends WriteApiTestCase {
             'negative postal code' => [ 'depositorPlz', -52146 ],
             'unknown country' => [ 'depositorCountryIsoCode', 'XX' ],
             'invalid phone number' => [ 'depositorPhoneNumber', '123' ],
-            'invalid email' => [ 'depositorEmail', 'erika.example.com' ]
+            'invalid email' => [ 'depositorEmail', 'erika.example.com' ],
+            'empty IBAN' => [ 'iban', '' ],
+            'invalid IBAN' => [ 'iban', 'DE00370400440532013000' ],
+            'preview of IBAN' => [ 'iban', self::IBAN_PREVIEW ]
         ];
     }
 

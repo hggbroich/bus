@@ -6,6 +6,7 @@ use App\ApiResource\OrderUpdate;
 use App\Entity\Order;
 use App\Repository\CityRepositoryInterface;
 use App\Repository\CountryRepositoryInterface;
+use App\UI\IbanUtils;
 use DateTime;
 use libphonenumber\NumberParseException;
 use libphonenumber\PhoneNumberFormat;
@@ -34,6 +35,10 @@ readonly class OrderChanger {
     private const array DependentFields = [
         'depositorCountry' => 'depositorPlz',
         'depositorPlz' => 'depositorStreet'
+    ];
+
+    private const array ValidationGroups = [
+        'iban' => [ 'iban' ]
     ];
 
     private const array ApiFields = [
@@ -95,6 +100,11 @@ readonly class OrderChanger {
             $changed[] = 'depositorPhoneNumber';
         }
 
+        if(isset($update->iban)) {
+            $order->setIban(IbanUtils::normalize($update->iban));
+            $changed[] = 'iban';
+        }
+
         foreach($changed as $field) {
             if(isset(self::DependentFields[$field]) && !in_array(self::DependentFields[$field], $changed, true)) {
                 $changed[] = self::DependentFields[$field];
@@ -102,7 +112,7 @@ readonly class OrderChanger {
         }
 
         foreach($changed as $field) {
-            foreach($this->validator->validateProperty($order, $field) as $violation) {
+            foreach($this->validator->validateProperty($order, $field, self::ValidationGroups[$field] ?? null) as $violation) {
                 $violations->add($this->createViolation((string)$violation->getMessage(), self::ApiFields[$field] ?? $field, $violation->getCode()));
             }
         }
@@ -138,6 +148,9 @@ readonly class OrderChanger {
         }
     }
 
+    /**
+     * The value is left out, as it may be an IBAN.
+     */
     private function createViolation(string $message, string $field, string|null $code): ConstraintViolation {
         return new ConstraintViolation($message, null, [ ], null, $field, null, null, $code);
     }
