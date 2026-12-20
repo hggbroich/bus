@@ -2,6 +2,7 @@
 
 namespace App\Doctrine;
 
+use App\Audit\AuditSecurityProvider;
 use App\Entity\Student;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
 use Doctrine\ORM\Event\OnFlushEventArgs;
@@ -19,11 +20,15 @@ readonly class StudentUpdatedEventSubscriber {
         'distanceToSchool' => 'confirmedDistanceToSchool',
     ];
 
-    public function __construct(private AuthorizationCheckerInterface $authorizationChecker) { }
+    public function __construct(
+        private AuthorizationCheckerInterface $authorizationChecker,
+        private AuditSecurityProvider $originProvider
+    ) { }
 
     public function onFlush(OnFlushEventArgs $eventArgs): void {
-        // Distances entered by the school are confirmed already, only those of parents need to be checked again
-        if($this->authorizationChecker->isGranted('ROLE_STUDENT_ADMIN')) {
+        // Distances entered by the school, in the admin area or through the API, are confirmed already, only those of
+        // parents need to be checked again
+        if($this->authorizationChecker->isGranted('ROLE_STUDENT_ADMIN') || $this->originProvider->getOrigin() === AuditSecurityProvider::Api) {
             return;
         }
 

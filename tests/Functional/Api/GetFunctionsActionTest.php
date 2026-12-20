@@ -7,7 +7,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 class GetFunctionsActionTest extends WriteApiTestCase {
 
     private const array Requests = [
-        'changeOrders' => [ 'PATCH', '/api/orders/0' ]
+        'changeOrders' => [ 'PATCH', '/api/orders/0' ],
+        'changeStudents' => [ 'PATCH', '/api/students/by-external-id/0' ]
     ];
 
     /**
@@ -15,7 +16,8 @@ class GetFunctionsActionTest extends WriteApiTestCase {
      */
     public function testFunctionsAreNamed(): void {
         $this->assertSame([
-            'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders'
+            'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
+            'changeStudents'
         ], array_keys($this->requestApi('/api/functions')));
     }
 
@@ -27,7 +29,8 @@ class GetFunctionsActionTest extends WriteApiTestCase {
             'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck'
         ] ];
         yield 'to write' => [ self::WRITE_TOKEN, [
-            'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders'
+            'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
+            'changeStudents'
         ] ];
     }
 
