@@ -194,6 +194,16 @@ class AdminPagesTest extends FunctionalTestCase {
         $this->assertSame(self::OTHER_IBAN_PREVIEW, $row['iban']);
     }
 
+    public function testAccountHolderBornAfterEffectiveDateIsRejected(): void {
+        $id = $this->createOrder()->getId();
+
+        $crawler = $this->client->request('GET', sprintf('/admin/order/%d/edit', $id));
+        $this->client->submit($crawler->filter('form[name="Order"]')->form([ 'Order[depositorBirthday]' => '2090-01-01' ]));
+
+        self::assertResponseStatusCodeSame(422);
+        $this->assertSame('1980-01-01', $this->fetchOrderRow($id)['depositor_birthday']);
+    }
+
     public function testCreateOrder(): void {
         $crawler = $this->client->request('GET', '/admin/order/create');
         $this->client->submit($crawler->filter('form[name="choose_student_for_order"]')->form([

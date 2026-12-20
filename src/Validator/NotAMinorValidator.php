@@ -31,7 +31,8 @@ class NotAMinorValidator extends ConstraintValidator {
 
         $diff = $value->diff($this->orderSettings->effectiveDate);
 
-        if(abs($diff->y) < $this->orderSettings->legalAge) {
+        // The years of the difference are never negative, so only the direction shows a birthday after the effective date.
+        if($diff->invert === 1 || $diff->y < $this->orderSettings->legalAge) {
             $this->context->buildViolation($constraint->message)
                 ->setParameter('{{ date }}', $this->orderSettings->effectiveDate->format($this->translator->trans('date.format')))
                 ->addViolation();
