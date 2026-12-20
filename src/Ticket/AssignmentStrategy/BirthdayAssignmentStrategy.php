@@ -66,13 +66,17 @@ readonly class BirthdayAssignmentStrategy implements AssignmentStrategyInterface
         $order->setTicket($ticket);
     }
 
+    /**
+     * The child counts with the data of the order, as do its siblings. So each order is consistent in itself, even if
+     * the profile of the student changed after ordering.
+     */
     #[Override]
     public function assign(Order $order): void {
         $siblings = [
             new Sibling(
-                $order->getStudent()->getFirstname(),
-                $order->getStudent()->getLastname(),
-                $order->getStudent()->getBirthday(),
+                $order->getFirstname(),
+                $order->getLastname(),
+                $order->getBirthday(),
                 $order->getStudent()
             )
         ];

@@ -3,9 +3,12 @@
 namespace App\Tests\Functional\Order;
 
 use App\Entity\Order;
+use App\Settings\OrderSettings;
 use App\Tests\Functional\FunctionalTestCase;
+use App\Ticket\AssignmentStrategy\BirthdayAndAgeAssignmentStrategy;
 use DateTime;
 use Exception;
+use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class SaveOrderTest extends FunctionalTestCase {
@@ -55,20 +58,48 @@ class SaveOrderTest extends FunctionalTestCase {
     }
 
     /**
-     * Siblings born on the same day are ordered by their first name.
+     * The ordering child counts with the birthday of the order, not with that of its profile.
      */
-    public function testTicketDependsOnFirstnameForSameBirthday(): void {
-        $this->findStudent('90001')->setBirthday(new DateTime('2014-07-08'))->setFirstname('Anton');
-        $this->em()->flush();
+    public function testTicketDependsOnBirthdayOfOrder(): void {
         $id = $this->createOrder('90001', '90002')->getId();
-        $this->assertSame('1. Kind', $this->reload($id)->getTicket()->getName());
 
-        $order = $this->reload($id);
-        $order->getStudent()->setFirstname('Zora');
-        $order->setFirstname('Zora');
+        $this->reload($id)->setBirthday(new DateTime('2015-01-01'));
         $this->em()->flush();
 
         $this->assertSame('2. Kind', $this->reload($id)->getTicket()->getName());
+        $this->assertSame('2012-03-04', $this->findStudent('90001')->getBirthday()->format('Y-m-d'));
+    }
+
+    /**
+     * Siblings born on the same day are ordered by their first name, so a new first name of the order assigns the ticket
+     * again.
+     */
+    public function testTicketDependsOnFirstnameOfOrderForSameBirthday(): void {
+        $id = $this->createOrder('90001', '90002')->getId();
+
+        $this->reload($id)->setBirthday(new DateTime('2014-07-08'))->setFirstname('Anton');
+        $this->em()->flush();
+        $this->assertSame('1. Kind', $this->reload($id)->getTicket()->getName());
+
+        $this->reload($id)->setFirstname('Zora');
+        $this->em()->flush();
+        $this->assertSame('2. Kind', $this->reload($id)->getTicket()->getName());
+    }
+
+    /**
+     * The strategy without adult children orders the remaining children by the data of the order, too.
+     */
+    public function testTicketWithoutAdultChildrenDependsOnBirthdayOfOrder(): void {
+        $settingsManager = self::getContainer()->get(SettingsManagerInterface::class);
+        $settingsManager->get(OrderSettings::class)->assignmentStrategy = BirthdayAndAgeAssignmentStrategy::class;
+        $settingsManager->save();
+        $id = $this->createOrder('90002', '90001')->getId();
+        $this->assertSame('2. Kind', $this->reload($id)->getTicket()->getName());
+
+        $this->reload($id)->setBirthday(new DateTime('2010-01-01'));
+        $this->em()->flush();
+
+        $this->assertSame('1. Kind', $this->reload($id)->getTicket()->getName());
     }
 
     public function testFareLevelDependsOnCity(): void {
