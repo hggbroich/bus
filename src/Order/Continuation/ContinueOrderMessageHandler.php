@@ -11,8 +11,12 @@ use App\Repository\OrderRepositoryInterface;
 use App\Repository\UserRepositoryInterface;
 use App\Security\Voter\OrderVoter;
 use App\Settings\OrderSettings;
+use DateTime;
+use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Authorization\AccessDecisionManagerInterface;
 
@@ -25,7 +29,9 @@ readonly class ContinueOrderMessageHandler {
         private AccessDecisionManagerInterface $accessDecisionManager,
         private OrderSettings $orderSettings,
         private OrderFiller $orderFiller,
-        private LoggerInterface $logger
+        private LoggerInterface $logger,
+        private ClockInterface $clock,
+        private EntityManagerInterface $em
     ) { }
 
     public function __invoke(ContinueOrderMessage $message): void {
@@ -39,7 +45,13 @@ readonly class ContinueOrderMessageHandler {
             return;
         }
 
-        $oldOrder = $this->orderRepository->findOneById($message->orderId);
+        // Runs of the continuation may overlap. The lock on the old order makes a second run wait for the mark of the
+        // first.
+        $this->em->wrapInTransaction(fn() => $this->continueOrder($message));
+    }
+
+    private function continueOrder(ContinueOrderMessage $message): void {
+        $oldOrder = $this->orderRepository->findOneByIdForUpdate($message->orderId);
 
         if($oldOrder === null) { // Old order was (somehow) removed
             return;
@@ -53,9 +65,16 @@ readonly class ContinueOrderMessageHandler {
             return;
         }
 
+        // Parents who deleted the order of an earlier run do not want it back.
+        if($oldOrder->getContinuedAt() !== null) {
+            return;
+        }
+
         $existingOrder = $this->orderRepository->findForStudentInSchoolYear($oldOrder->getStudent(), $message->schoolYear);
 
-        if($existingOrder !== null) { // A new order already exists
+        // Parents may delete an order they placed themselves as well, so the old order is done with.
+        if($existingOrder !== null) {
+            $this->orderRepository->markAsContinued($oldOrder, DateTime::createFromImmutable($this->clock->now()));
             return;
         }
 
@@ -85,7 +104,7 @@ readonly class ContinueOrderMessageHandler {
         $newOrder->setConfirmations($oldOrder->getConfirmations());
 
         // Only siblings assigned to the user may be listed, and only siblings with a ticket count. A sibling with an order
-        // of its own has one already, others must still be allowed to get one.
+        // of its own has one already, others must still be able to get one.
         $toDelete = [ ];
         foreach($newOrder->getSiblings() as $sibling) {
             if($sibling->getStudentAtSchool() === null) {
@@ -99,7 +118,7 @@ readonly class ContinueOrderMessageHandler {
 
             $siblingOrder = $this->orderRepository->findForStudentInSchoolYear($sibling->getStudentAtSchool(), $message->schoolYear);
 
-            if($siblingOrder === null && ($this->isIgnored($sibling->getStudentAtSchool(), $message) || $this->accessDecisionManager->decide($token, [ OrderVoter::PLACE ], $sibling->getStudentAtSchool()) !== true)) {
+            if($siblingOrder === null && !$this->canGetOrder($token, $sibling->getStudentAtSchool(), $message)) {
                 $toDelete[] = $sibling;
             }
         }
@@ -109,6 +128,8 @@ readonly class ContinueOrderMessageHandler {
         }
 
         $newOrder->setCreatedBy($user->getUserIdentifier());
+        // Both orders are stored at once, so a failed run leaves the old order to be continued again.
+        $this->orderRepository->markAsContinued($oldOrder, DateTime::createFromImmutable($this->clock->now()));
         $this->orderRepository->persist($newOrder);
     }
 
@@ -136,5 +157,17 @@ readonly class ContinueOrderMessageHandler {
 
     private function isIgnored(Student $student, ContinueOrderMessage $message): bool {
         return $student->getGrade() !== null && in_array($student->getGrade(), $message->ignoreGrades);
+    }
+
+    /**
+     * The continuation places no order for an ignored grade, nor from an order it is done with, as the parents deleted
+     * the one placed before.
+     */
+    private function canGetOrder(TokenInterface $token, Student $student, ContinueOrderMessage $message): bool {
+        if($this->isIgnored($student, $message) || $this->orderRepository->findForStudentInSchoolYear($student, $message->schoolYear - 1)?->getContinuedAt() !== null) {
+            return false;
+        }
+
+        return $this->accessDecisionManager->decide($token, [ OrderVoter::PLACE ], $student) === true;
     }
 }

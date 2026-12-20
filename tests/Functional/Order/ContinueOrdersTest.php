@@ -261,14 +261,177 @@ class ContinueOrdersTest extends FunctionalTestCase {
     }
 
     /**
-     * @param string[] $ignoreGrades
+     * Parents may delete the order a continuation placed for them. It stays deleted when the school continues the
+     * orders again.
      */
-    private function continueOrder(int $id, array $ignoreGrades = [ ]): void {
-        self::getContainer()->get(ContinueOrderMessageHandler::class)(new ContinueOrderMessage($id, $ignoreGrades, 2026));
+    public function testDeletedOrderIsNotContinuedAgain(): void {
+        $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
+        $this->continueOrder($id);
+        $newOrder = $this->findNewOrder('Erik');
+        $this->assertNotNull($this->em()->find(Order::class, $id)->getContinuedAt());
+        $this->assertNull($newOrder->getContinuedAt());
+
+        $this->em()->remove($newOrder);
+        $this->em()->flush();
+        $this->continueOrder($id);
+
+        $this->assertSame(1, $this->em()->getRepository(Order::class)->count([ 'firstname' => 'Erik' ]));
+    }
+
+    /**
+     * An order parents placed themselves for the school year stays deleted as well.
+     */
+    public function testDeletedOrderOfParentsIsNotReplacedByContinuation(): void {
+        $id = $this->createOrder('90001', null, '-2 years', 2025)->getId();
+        $placed = $this->createOrder('90001', null, '-1 year');
+        $this->continueOrder($id);
+
+        $this->em()->remove($this->em()->find(Order::class, $placed->getId()));
+        $this->em()->flush();
+        $this->continueOrder($id);
+
+        $this->assertSame(1, $this->em()->getRepository(Order::class)->count([ 'firstname' => 'Erik' ]));
+    }
+
+    /**
+     * Continuing an order or deleting the new one marks the old order, but this is no change parents or the school made.
+     */
+    public function testLastChangeOfOldOrderStays(): void {
+        $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
+        $lastChange = [ 'updated_at' => '2025-09-01 08:00:00', 'updated_by' => 'eltern@example.com' ];
+        $this->em()->getConnection()->update('`order`', $lastChange, [ 'id' => $id ]);
+
+        $this->continueOrder($id);
+        $row = $this->fetchOrderRow($id);
+        $this->assertNotNull($row['continued_at']);
+        $this->assertSame($lastChange, array_intersect_key($row, $lastChange));
+
+        $this->em()->getConnection()->update('`order`', [ 'continued_at' => null ], [ 'id' => $id ]);
+        $this->em()->remove($this->findNewOrder('Erik'));
+        $this->em()->flush();
+        $row = $this->fetchOrderRow($id);
+        $this->assertNotNull($row['continued_at']);
+        $this->assertSame($lastChange, array_intersect_key($row, $lastChange));
+    }
+
+    /**
+     * A student skipped in one run may be continued in a later one, for example once the school no longer excludes the
+     * grade.
+     */
+    public function testSkippedOrderIsContinuedLater(): void {
+        $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
+        $this->continueOrder($id, [ '07A' ]);
+        $this->assertNull($this->em()->find(Order::class, $id)->getContinuedAt());
+
+        $this->continueOrder($id);
+
+        $this->assertSame(2026, $this->findNewOrder('Erik')->getSchoolYear());
+    }
+
+    /**
+     * The continuation is done with the order of one school year only, so a corrected school year opens it again.
+     */
+    public function testOrderWithCorrectedSchoolYearIsContinuedAgain(): void {
+        $id = $this->createOrder('90001', null, '-2 years', 2024)->getId();
+        $this->em()->find(Order::class, $id)->setContinuedAt(new DateTime('-1 year'));
+        $this->em()->flush();
+
+        $this->em()->find(Order::class, $id)->setSchoolYear(2025);
+        $this->em()->flush();
+        $this->continueOrder($id);
+
+        $this->assertSame(2026, $this->findNewOrder('Erik')->getSchoolYear());
+    }
+
+    /**
+     * A student who does not meet the requirements yet may be continued in a later run, once the school confirmed the
+     * distance.
+     */
+    public function testOrderOfStudentWithoutRequirementsIsContinuedLater(): void {
+        $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
+        $this->findStudent('90001')->setConfirmedDistanceToSchool(1.0);
+        $this->em()->flush();
+
+        $settingsManager = self::getContainer()->get(SettingsManagerInterface::class);
+        $settingsManager->get(OrderSettings::class)->minimumDistanceSekI = 3.5;
+        $settingsManager->save();
+
+        $this->continueOrder($id);
+        $this->assertNull($this->em()->find(Order::class, $id)->getContinuedAt());
+
+        $this->findStudent('90001')->setConfirmedDistanceToSchool(4.0);
+        $this->em()->flush();
+        $this->continueOrder($id);
+
+        $this->assertSame(2026, $this->findNewOrder('Erik')->getSchoolYear());
+    }
+
+    /**
+     * Whoever deletes an order wants none from the continuation either, even if it skipped the child so far.
+     */
+    public function testOrderDeletedBeforeContinuationIsNotPlacedAgain(): void {
+        $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
+        $placed = $this->createOrder('90001', null);
+
+        $this->em()->remove($placed);
+        $this->em()->flush();
+        $this->continueOrder($id);
+
+        $this->assertSame(1, $this->em()->getRepository(Order::class)->count([ 'firstname' => 'Erik' ]));
+    }
+
+    /**
+     * Parents who delete an order they placed themselves want none from the continuation either, even if it skipped
+     * the child so far.
+     */
+    public function testOrderDeletedByParentsIsNotContinuedLater(): void {
+        $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
+        $placed = $this->createOrder('90001', null);
+
+        $this->removeOrder($placed);
+        $this->continueOrder($id);
+
+        $this->assertSame(1, $this->em()->getRepository(Order::class)->count([ 'firstname' => 'Erik' ]));
+    }
+
+    /**
+     * A sibling whose continued order the parents deleted gets no ticket, so it no longer counts for the ticket of the
+     * other child.
+     */
+    public function testSiblingWithDeletedOrderIsRemoved(): void {
+        $erik = $this->createOrder('90001', '90002', '-1 year', 2025)->getId();
+        $lena = $this->createOrder('90002', '90001', '-1 year', 2025)->getId();
+        $this->continueOrder($lena);
+        $this->em()->remove($this->findNewOrder('Lena'));
+        $this->em()->flush();
+
+        $this->continueOrder($erik);
+
+        $this->assertCount(0, $this->findNewOrder('Erik')->getSiblings());
+    }
+
+    /**
+     * @param string[] $excludeGrades
+     */
+    private function continueOrder(int $id, array $excludeGrades = [ ]): void {
+        self::getContainer()->get(ContinueOrderMessageHandler::class)(new ContinueOrderMessage($id, $excludeGrades, 2026));
         $this->em()->clear();
     }
 
     private function findNewOrder(string $firstname): Order {
         return $this->em()->getRepository(Order::class)->findOneBy([ 'firstname' => $firstname ], [ 'id' => 'DESC' ]);
+    }
+
+    private function removeOrder(Order $order): void {
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/%s/remove', $order->getUuid()));
+        self::assertResponseIsSuccessful();
+
+        $form = $crawler->filter('form[name="confirm"]')->form();
+        $form['confirm[group_general][confirm]']->tick();
+        $this->client->submit($form);
+
+        self::assertResponseRedirects('/orders');
+        $this->em()->clear();
     }
 }

@@ -425,6 +425,11 @@ class OrderCrudController extends AbstractCrudController
             DateTimeField::new('lastCheckedAt', 'Letzte Prüfung')
                 ->setDisabled()
                 ->hideOnForm(),
+
+            FormField::addColumn(6),
+            DateTimeField::new('continuedAt', 'Fortschreibung erledigt am')
+                ->setDisabled()
+                ->hideOnForm(),
         ];
     }
 

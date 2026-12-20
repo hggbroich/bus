@@ -47,7 +47,18 @@ interface OrderRepositoryInterface {
      */
     public function findOneById(int $id): ?Order;
 
+    /**
+     * Locks the order and its siblings until the transaction ends and reloads both, so nobody changes them in between.
+     * The lock on the siblings also blocks adding new ones. Needs an open transaction.
+     */
+    public function findOneByIdForUpdate(int $id): ?Order;
+
     public function persist(Order $order): void;
+
+    /**
+     * The continuation is no change of the order, so the time and the author of the last change stay.
+     */
+    public function markAsContinued(Order $order, DateTime $continuedAt): void;
 
     /**
      * Stores only the result of a check. A check does not change the order, so its timestamps and ticket must stay.

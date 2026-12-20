@@ -106,6 +106,7 @@ class GetOrdersActionTest extends ApiTestCase {
                 'accountChangedAt' => $this->expectedDate($this->fetchOrderRow($id)['account_changed_at']),
                 'accountChangedVia' => AuditSecurityProvider::Console,
                 'accountChangedBy' => null,
+                'continuedAt' => null,
                 'createdAt' => $this->expectedDate('2026-09-01 10:11:12'),
                 'createdBy' => 'eltern@example.com',
                 'updatedAt' => $this->expectedDate($this->fetchOrderRow($id)['updated_at']),

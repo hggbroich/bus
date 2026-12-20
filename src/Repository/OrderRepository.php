@@ -5,6 +5,8 @@ namespace App\Repository;
 use App\Entity\Order;
 use App\Entity\Student;
 use DateTime;
+use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\Query;
 use Override;
 
 class OrderRepository extends AbstractRepository implements OrderRepositoryInterface {
@@ -41,6 +43,18 @@ class OrderRepository extends AbstractRepository implements OrderRepositoryInter
     public function persist(Order $order): void {
         $this->em->persist($order);
         $this->em->flush();
+    }
+
+    #[Override]
+    public function markAsContinued(Order $order, DateTime $continuedAt): void {
+        $this->em->createQueryBuilder()
+            ->update(Order::class, 'o')
+            ->set('o.continuedAt', ':continuedAt')
+            ->where('o.id = :id')
+            ->setParameter('continuedAt', $continuedAt)
+            ->setParameter('id', $order->getId())
+            ->getQuery()
+            ->execute();
     }
 
     #[Override]
@@ -145,6 +159,20 @@ class OrderRepository extends AbstractRepository implements OrderRepositoryInter
             ->where('o.id = :id')
             ->setParameter('id', $id)
             ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    #[Override]
+    public function findOneByIdForUpdate(int $id): ?Order {
+        return $this->em->createQueryBuilder()
+            ->select(['o', 'sibling'])
+            ->from(Order::class, 'o')
+            ->leftJoin('o.siblings', 'sibling')
+            ->where('o.id = :id')
+            ->setParameter('id', $id)
+            ->getQuery()
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->setHint(Query::HINT_REFRESH, true)
             ->getOneOrNullResult();
     }
 }
