@@ -235,6 +235,19 @@ class OrderPagesTest extends FunctionalTestCase {
     }
 
     /**
+     * An order takes over the postal code of the student, which the import leaves empty if it is unknown.
+     */
+    public function testOrderFormOpensForChildWithoutPostalCode(): void {
+        $this->findStudent('90001')->setPlz(null);
+        $this->em()->flush();
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));
+
+        self::assertResponseIsSuccessful();
+    }
+
+    /**
      * Parents cannot enter the house number of the child, so a missing one must not keep them from saving the order.
      */
     public function testOrderOfChildWithoutHouseNumberCanBeEdited(): void {

@@ -51,7 +51,7 @@ class Order {
     private string $houseNumber;
 
     #[ORM\Column(type: Types::INTEGER, nullable: true)]
-    private int $plz;
+    private ?int $plz = null;
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank]
