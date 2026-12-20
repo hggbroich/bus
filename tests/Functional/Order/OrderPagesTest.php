@@ -572,6 +572,42 @@ class OrderPagesTest extends FunctionalTestCase {
         self::assertSelectorTextContains('body', 'Bestehende Bestellungen ändert auf Wunsch das Sekretariat.');
     }
 
+    /**
+     * A correction the school makes in the order stays when parents edit the order afterwards. Apart from what parents
+     * enter themselves, all data of the order stays as corrected.
+     */
+    public function testCorrectionBySchoolStaysWhenParentsEditOrder(): void {
+        $id = $this->createOrder()->getId();
+        $school = $this->assignPrimarySchoolAsPublicSchool('90002');
+        $stop = new Stop()->setExternalId('S2')->setName('Alsdorf Markt')->setLatitude(50.87)->setLongitude(6.17);
+        $this->em()->persist($stop);
+        $this->em()->flush();
+
+        $this->login('admin@example.com');
+        $crawler = $this->client->request('GET', sprintf('/admin/order/%d/edit', $id));
+        $form = $crawler->filter('form[name="Order"]')->form();
+        $form->disableValidation();
+        $form['Order[street]'] = 'Berichtigte Strasse';
+        $form['Order[stop]'] = (string)$stop->getId();
+        $form['Order[publicSchool][autocomplete]'] = (string)$school->getId();
+        $form['Order[confirmedDistanceToSchool]'] = '7,25';
+        $form['Order[confirmedDistanceToPublicSchool]'] = '1,5';
+        $this->client->submit($form);
+        self::assertResponseRedirects();
+        $corrected = $this->fetchOrderRow($id);
+
+        $this->submitEditForm($id, [ 'order[iban]' => self::OTHER_IBAN ]);
+        self::assertResponseRedirects();
+
+        $row = $this->fetchOrderRow($id);
+        $this->assertSame(self::OTHER_IBAN, $this->decrypt($row['encrypted_iban']));
+        $enteredByParents = [ 'iban', 'encrypted_iban', 'confirmations', 'updated_at', 'updated_by', 'account_changed_at', 'account_changed_via', 'account_changed_by' ];
+        foreach(array_diff(array_keys($corrected), $enteredByParents) as $column) {
+            $this->assertSame($corrected[$column], $row[$column], $column);
+        }
+        $this->assertSame([ 'Berichtigte Strasse', $stop->getId(), $school->getId(), 7.25, 1.5 ], [ $row['street'], $row['stop_id'], $row['public_school_id'], $row['confirmed_distance_to_school'], $row['confirmed_distance_to_public_school'] ]);
+    }
+
     public function testEditOrderWithNewIban(): void {
         $id = $this->createOrder()->getId();
 

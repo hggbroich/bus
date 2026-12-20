@@ -278,7 +278,7 @@ orders:
         self_included:
             message: 'Bei der Bestellung des Geschwisterkindes wurde das andere Kind nicht unter den Geschwistern aufgelistet.'
         public_school_no_gymnasium:
-            message: 'Die nächste öffentliche Schule ist kein öffentliches Gymnasium.'
+            message: 'Die nächste öffentliche Schule in der Bestellung ist kein öffentliches Gymnasium. Das Sekretariat muss sie in der Bestellung ändern. Eine Änderung im Profil genügt nicht.'
 
     requirements:
         checks:

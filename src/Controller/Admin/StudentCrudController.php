@@ -48,6 +48,9 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted(new Expression('is_granted("ROLE_STUDENT_ADMIN") or (subject === "autocomplete" and is_granted("ROLE_ORDER_ADMIN"))'), subject: new Expression('request.attributes.get("crudAction")'))]
 class StudentCrudController extends AbstractCrudController
 {
+
+    private const string OnlyNewOrdersHelp = 'Gilt für neue Bestellungen. Vorhandene Bestellungen bitte dort ändern.';
+
     public function __construct(private readonly AdminUrlGenerator $urlGenerator) {
 
     }
@@ -200,9 +203,11 @@ class StudentCrudController extends AbstractCrudController
             FormField::addTab('Bus- und Haltestellendaten'),
             FormField::addColumn(6),
             TextField::new('busCompanyCustomerId')
-                ->setLabel('Kundennummer Busunternehmen'),
+                ->setLabel('Kundennummer Busunternehmen')
+                ->setHelp(self::OnlyNewOrdersHelp),
             FormField::addColumn(6),
-            AssociationField::new('paymentInterval', 'Zahlungsintervall'),
+            AssociationField::new('paymentInterval', 'Zahlungsintervall')
+                ->setHelp(self::OnlyNewOrdersHelp),
             FormField::addColumn(6),
             BooleanField::new('sgb12')
                 ->setLabel('SGB12')
@@ -212,6 +217,7 @@ class StudentCrudController extends AbstractCrudController
             FormField::addColumn(6),
             AssociationField::new('stop')
                 ->setLabel('Haltestelle')
+                ->setHelp(self::OnlyNewOrdersHelp)
                 ->autocomplete()
                 ->setRequired(false)
                 ->hideOnIndex(),
@@ -219,6 +225,7 @@ class StudentCrudController extends AbstractCrudController
             FormField::addFieldset('Öffentliche Schule'),
             AssociationField::new('publicSchool')
                 ->setLabel('Öffentliche Schule')
+                ->setHelp(self::OnlyNewOrdersHelp)
                 ->autocomplete()
                 ->setRequired(false)
                 ->hideOnIndex(),
@@ -237,7 +244,7 @@ class StudentCrudController extends AbstractCrudController
                 ->setLabel('Distanz zur öffentlichen Schule (geprüft)')
                 ->setRequired(false)
                 ->setFormTypeOption('empty_data', '0')
-                ->setHelp('in km')
+                ->setHelp('in km. ' . self::OnlyNewOrdersHelp)
                 ->setFormTypeOption('school_field_id', 'Student_publicSchool_autocomplete')
                 ->hideOnIndex(),
             FormField::addColumn(6),
@@ -257,7 +264,7 @@ class StudentCrudController extends AbstractCrudController
                 ->setLabel('Distanz zur Schule (geprüft)')
                 ->setRequired(false)
                 ->setFormTypeOption('empty_data', '0')
-                ->setHelp('in km')
+                ->setHelp('in km. ' . self::OnlyNewOrdersHelp)
                 ->hideOnIndex(),
         ];
     }

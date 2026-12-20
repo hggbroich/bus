@@ -171,6 +171,26 @@ class AdminPagesTest extends FunctionalTestCase {
     }
 
     /**
+     * An order keeps the data it was placed with, so the school changes the route of a running order in the order itself.
+     */
+    public function testEditRouteOfOrder(): void {
+        $id = $this->createOrder()->getId();
+        $school = $this->assignPrimarySchoolAsPublicSchool('90002');
+
+        $crawler = $this->client->request('GET', sprintf('/admin/order/%d/edit', $id));
+        $form = $crawler->filter('form[name="Order"]')->form();
+        $form->disableValidation();
+        $form['Order[publicSchool][autocomplete]'] = (string)$school->getId();
+        $form['Order[confirmedDistanceToSchool]'] = '7,25';
+        $form['Order[confirmedDistanceToPublicSchool]'] = '1,5';
+        $this->client->submit($form);
+        self::assertResponseRedirects();
+
+        $row = $this->fetchOrderRow($id);
+        $this->assertSame([ $school->getId(), 7.25, 1.5 ], [ $row['public_school_id'], $row['confirmed_distance_to_school'], $row['confirmed_distance_to_public_school'] ]);
+    }
+
+    /**
      * @return iterable<string, string[]>
      */
     public static function invalidIbans(): iterable {

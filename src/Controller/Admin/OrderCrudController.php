@@ -43,6 +43,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\EmailField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\NumberField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 use Override;
@@ -60,6 +61,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 #[IsGranted('ROLE_ORDER_ADMIN')]
 class OrderCrudController extends AbstractCrudController
 {
+
+    private const string OnlyThisOrderHelp = 'Gilt nur für diese Bestellung. Für künftige Bestellungen bitte auch beim Schüler ändern.';
 
     public function __construct(
         private readonly AdminUrlGenerator $urlGenerator,
@@ -257,10 +260,29 @@ class OrderCrudController extends AbstractCrudController
                 ->setFormTypeOption('constraints', [ new Callback($this->validateChosenTicket(...)) ]),
 
             FormField::addColumn(6),
-            TextField::new('busCompanyCustomerId', 'Kundennummer Busunternehmen'),
+            TextField::new('busCompanyCustomerId', 'Kundennummer Busunternehmen')
+                ->setHelp(self::OnlyThisOrderHelp),
 
             FormField::addColumn(6),
             AssociationField::new('stop', 'Haltestelle')
+                ->setHelp(self::OnlyThisOrderHelp)
+                ->hideOnIndex(),
+
+            FormField::addColumn(6),
+            AssociationField::new('publicSchool', 'Öffentliche Schule')
+                ->setHelp(self::OnlyThisOrderHelp)
+                ->autocomplete()
+                ->setRequired(false)
+                ->hideOnIndex(),
+
+            FormField::addColumn(6),
+            NumberField::new('confirmedDistanceToSchool', 'Distanz zur Schule (geprüft)')
+                ->setHelp('in km. ' . self::OnlyThisOrderHelp)
+                ->hideOnIndex(),
+
+            FormField::addColumn(6),
+            NumberField::new('confirmedDistanceToPublicSchool', 'Distanz zur öffentlichen Schule (geprüft)')
+                ->setHelp('in km. ' . self::OnlyThisOrderHelp)
                 ->hideOnIndex(),
 
             FormField::addColumn(6),
@@ -273,6 +295,7 @@ class OrderCrudController extends AbstractCrudController
 
             FormField::addColumn(6),
             AssociationField::new('paymentInterval', 'Zahlungsintervall')
+                ->setHelp(self::OnlyThisOrderHelp)
                 ->hideOnIndex(),
 
             FormField::addColumn(6),
