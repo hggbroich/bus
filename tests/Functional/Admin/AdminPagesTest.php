@@ -156,6 +156,22 @@ class AdminPagesTest extends FunctionalTestCase {
     }
 
     /**
+     * The import stores a missing house number as empty, which must not keep the school from saving the order.
+     */
+    public function testOrderWithoutHouseNumberCanBeSaved(): void {
+        $id = $this->createOrder()->setHouseNumber('')->getId();
+        $this->em()->flush();
+
+        $crawler = $this->client->request('GET', sprintf('/admin/order/%d/edit', $id));
+        $this->assertNull($crawler->filter('input[name="Order[houseNumber]"]')->attr('required'), 'The browser must not insist on a house number.');
+        $this->client->submit($crawler->filter('form[name="Order"]')->form([ 'Order[busCompanyCustomerId]' => 'K-4711' ]));
+
+        self::assertResponseRedirects();
+        $row = $this->fetchOrderRow($id);
+        $this->assertSame([ '', 'K-4711' ], [ $row['house_number'], $row['bus_company_customer_id'] ]);
+    }
+
+    /**
      * @return iterable<string, string[]>
      */
     public static function invalidIbans(): iterable {

@@ -182,6 +182,8 @@ class OrderCrudController extends AbstractCrudController
 
             FormField::addColumn(6),
             TextField::new('houseNumber', 'Hausnummer')
+                ->setRequired(false)
+                ->setFormTypeOption('empty_data', '')
                 ->hideOnIndex(),
 
             FormField::addColumn(6),

@@ -234,6 +234,21 @@ class OrderPagesTest extends FunctionalTestCase {
         $this->assertSame('Alsdorf', $this->em()->find(Order::class, $id)->getFareLevel()->getCity());
     }
 
+    /**
+     * Parents cannot enter the house number of the child, so a missing one must not keep them from saving the order.
+     */
+    public function testOrderOfChildWithoutHouseNumberCanBeEdited(): void {
+        $id = $this->createOrder()->getId();
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET house_number = \'\' WHERE id = ?', [ $id ]);
+        $this->em()->getConnection()->executeStatement('UPDATE student SET house_number = \'\'');
+        $this->em()->clear();
+
+        $this->submitEditForm($id, [ 'order[iban]' => self::OTHER_IBAN ]);
+
+        self::assertResponseRedirects();
+        $this->assertSame(self::OTHER_IBAN, $this->decrypt($this->fetchOrderRow($id)['encrypted_iban']));
+    }
+
     public function testEditOrderWithNewIban(): void {
         $id = $this->createOrder()->getId();
 

@@ -46,8 +46,8 @@ class Order {
     #[Assert\NotBlank]
     private string $street;
 
+    // The import stores a missing house number as empty, and parents cannot enter one.
     #[ORM\Column(type: Types::STRING)]
-    #[Assert\NotBlank]
     private string $houseNumber;
 
     #[ORM\Column(type: Types::INTEGER, nullable: true)]
