@@ -531,6 +531,47 @@ class OrderPagesTest extends FunctionalTestCase {
         $this->assertSame(self::OTHER_IBAN, $this->decrypt($this->fetchOrderRow($id)['encrypted_iban']));
     }
 
+    /**
+     * The bus company assigns the customer ID after the first order, so parents see the one of the profile. A distance
+     * nobody has confirmed is not zero.
+     */
+    public function testOrderShowsWhatIsMissingInIt(): void {
+        $order = $this->createOrder()->setConfirmedDistanceToPublicSchool(0);
+        $this->findStudent('90001')->setBusCompanyCustomerId('K-4711');
+        $this->em()->flush();
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', sprintf('/orders/%s', $order->getUuid()));
+
+        self::assertSelectorTextContains('body', 'K-4711');
+        self::assertSelectorTextContains('body', '5.1 km');
+        self::assertSelectorTextNotContains('body', ' 0 km');
+    }
+
+    /**
+     * Parents see the data of the child the order was placed with, and that changes of the profile do not reach it.
+     */
+    public function testOrderShowsDataOfOrder(): void {
+        $order = $this->createOrder()->setStreet('Bestellweg')->setBusCompanyCustomerId('K-1');
+        $this->findStudent('90001')->setStreet('Neue Strasse')->setBusCompanyCustomerId('K-4711');
+        $this->em()->flush();
+
+        $this->login('eltern@example.com');
+        foreach([ '/orders/%s', '/orders/%s/edit' ] as $page) {
+            $this->client->request('GET', sprintf($page, $order->getUuid()));
+
+            self::assertResponseIsSuccessful();
+            self::assertSelectorTextContains('body', 'Bestellweg');
+            self::assertSelectorTextNotContains('body', 'Neue Strasse');
+            self::assertSelectorTextContains('body', 'K-1');
+            self::assertSelectorTextNotContains('body', 'K-4711');
+            self::assertSelectorTextContains('body', 'wenden Sie sich dafür an das Sekretariat');
+        }
+
+        $this->client->request('GET', sprintf('/profile/%s', $order->getStudent()->getUuid()));
+        self::assertSelectorTextContains('body', 'Bestehende Bestellungen ändert auf Wunsch das Sekretariat.');
+    }
+
     public function testEditOrderWithNewIban(): void {
         $id = $this->createOrder()->getId();
 

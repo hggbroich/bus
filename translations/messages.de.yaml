@@ -228,6 +228,9 @@ orders:
         info: Die folgenden Felder betreffen den Kontoinhaber oder die Kontoinhaberin.
         applied_from_recent: Die Daten wurden aus der Bestellung für %lastname%, %firstname% vom %date% übernommen. Bitte prüfen und ggf. korrigieren.
 
+    profile_changes:
+        info: Die Angaben zum Kind stammen aus der Bestellung. Änderungen an den Stammdaten, etwa an der Haltestelle oder der nächstgelegenen öffentlichen Schule, übernimmt das Portal nicht in bestehende Bestellungen. Bitte wenden Sie sich dafür an das Sekretariat.
+
     edit:
         label: Bestellung bearbeiten
         submit: Bestellung speichern
@@ -299,6 +302,7 @@ profile:
     update:
         label: Stammdaten ändern
         info: Einige Stammdaten müssen in der Schulverwaltung geändert werden.
+        orders: Änderungen an den Stammdaten gelten für neue Bestellungen. Bestehende Bestellungen ändert auf Wunsch das Sekretariat.
         success: Stammdaten erfolgreich aktualisiert.
 
         bus_stop: Die Haltestelle ist nicht maßgeblich für die Entfernung zu den Schulen. Dazu wird ausschließlich die Adresse herangezogen.
