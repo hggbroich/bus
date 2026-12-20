@@ -39,17 +39,13 @@ class AccountChangeTest extends FunctionalTestCase {
         $this->assertAccountChanged($id, AuditSecurityProvider::Admin, 'admin@example.com');
     }
 
-    /**
-     * The address of the student is copied from the profile when editing, which is no change of the account.
-     */
     public function testChangeOfOtherDataKeepsLastChangeOfAccount(): void {
         $id = $this->createOrderChangedEarlier();
-        $this->em()->getConnection()->executeStatement('UPDATE student SET house_number = ? WHERE external_id = ?', [ '5', '90001' ]);
 
-        $this->submitEditForm($id, [ ]);
+        $this->submitEditForm($id, [ 'order[siblings][0][firstname]' => 'Lena-Marie' ]);
 
         $row = $this->fetchOrderRow($id);
-        $this->assertSame('5', $row['house_number']);
+        $this->assertSame('Lena-Marie', $this->em()->getConnection()->fetchOne('SELECT firstname FROM student_sibling WHERE order_id = ?', [ $id ]));
         $this->assertSame(self::EarlierChange, $row['account_changed_at']);
         $this->assertSame(AuditSecurityProvider::Parents, $row['account_changed_via']);
     }

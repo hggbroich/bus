@@ -5,6 +5,7 @@ namespace App\Tests\Functional\Order;
 use App\Entity\Country;
 use App\Entity\Order;
 use App\Entity\School;
+use App\Entity\Stop;
 use App\Entity\StudentSibling;
 use App\Entity\User;
 use App\Settings\OrderSettings;
@@ -478,16 +479,28 @@ class OrderPagesTest extends FunctionalTestCase {
         $this->assertSame($row['fare_level_id'], $changedRow['fare_level_id']);
     }
 
-    public function testEditingOrderAfterMovingChangesFareLevel(): void {
+    /**
+     * Editing an order keeps the data of the child it was placed with, so a move reaches only the next order. This also
+     * holds for stop and public school, which the school may have corrected in the order itself.
+     */
+    public function testEditingOrderKeepsDataOfChild(): void {
         $id = $this->createOrder()->getId();
-        $this->findStudent('90001')->setPlz(52477)->setCity('Alsdorf');
+        $before = $this->fetchOrderRow($id);
+        $stop = new Stop()->setExternalId('S2')->setName('Alsdorf Markt')->setLatitude(50.87)->setLongitude(6.17);
+        $this->em()->persist($stop);
+        $this->assignPrimarySchoolAsPublicSchool('90001');
+        $this->findStudent('90001')->setFirstname('Erich')->setPlz(52477)->setCity('Alsdorf')->setBusCompanyCustomerId('K-4711')
+            ->setStop($stop)->setConfirmedDistanceToPublicSchool(2.5)->setConfirmedDistanceToSchool(1.5);
         $this->em()->flush();
 
         $this->submitEditForm($id, [ ]);
         self::assertResponseRedirects();
 
-        $this->em()->clear();
-        $this->assertSame('Alsdorf', $this->em()->find(Order::class, $id)->getFareLevel()->getCity());
+        $row = $this->fetchOrderRow($id);
+        $columns = [ 'firstname', 'plz', 'city', 'bus_company_customer_id', 'stop_id', 'public_school_id', 'confirmed_distance_to_school', 'confirmed_distance_to_public_school', 'ticket_id', 'fare_level_id' ];
+        foreach($columns as $column) {
+            $this->assertSame($before[$column], $row[$column], $column);
+        }
     }
 
     /**
