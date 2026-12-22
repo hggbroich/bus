@@ -12,7 +12,9 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 #[AsDoctrineListener(event: Events::onFlush)]
 readonly class StudentUpdatedEventSubscriber {
 
+    // A confirmed distance belongs to the public school it was measured to.
     private const array ResetMap = [
+        'publicSchool' => 'confirmedDistanceToPublicSchool',
         'distanceToPublicSchool' => 'confirmedDistanceToPublicSchool',
         'distanceToSchool' => 'confirmedDistanceToSchool',
     ];

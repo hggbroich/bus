@@ -53,6 +53,12 @@ readonly class StudentDataImporter {
 
             if($schoolNumber !== null && array_key_exists($schoolNumber, $schools)) {
                 $school = $schools[$schoolNumber];
+
+                // A confirmed distance belongs to the public school it was measured to. The file may bring one below.
+                if($student->getPublicSchool() !== $school) {
+                    $student->setConfirmedDistanceToPublicSchool(0.0);
+                }
+
                 $student->setPublicSchool($school);
             }
 
