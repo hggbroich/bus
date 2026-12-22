@@ -4,6 +4,7 @@ namespace App\Repository;
 
 use App\Entity\Order;
 use App\Entity\Student;
+use App\Entity\StudentSibling;
 use DateTime;
 
 interface OrderRepositoryInterface {
@@ -16,6 +17,11 @@ interface OrderRepositoryInterface {
     public function findAllForStudentsPaginated(array $students, PaginationQuery $paginationQuery): PaginatedResult;
 
     public function findForStudentInSchoolYear(Student $student, int $schoolYear): ?Order;
+
+    /**
+     * Also finds the order of a student who is still listed with their former school.
+     */
+    public function findForSiblingInSchoolYear(StudentSibling $sibling, int $schoolYear): ?Order;
 
     public function findMostRecentForStudent(Student $student): ?Order;
 

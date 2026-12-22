@@ -42,6 +42,26 @@ class OrderRepository extends AbstractRepository implements OrderRepositoryInter
     }
 
     #[Override]
+    public function findForSiblingInSchoolYear(StudentSibling $sibling, int $schoolYear): ?Order {
+        if($sibling->getStudentAtSchool() !== null) {
+            return $this->findForStudentInSchoolYear($sibling->getStudentAtSchool(), $schoolYear);
+        }
+
+        $orders = $this->em->createQueryBuilder()
+            ->select(['o', 's'])
+            ->from(Order::class, 'o')
+            ->join('o.student', 's')
+            ->where('s.birthday = :birthday')
+            ->andWhere('o.schoolYear = :schoolYear')
+            ->setParameter('birthday', $sibling->getBirthday(), Types::DATE_MUTABLE)
+            ->setParameter('schoolYear', $schoolYear)
+            ->getQuery()
+            ->getResult();
+
+        return array_find($orders, fn(Order $order): bool => $sibling->refersTo($order->getStudent()));
+    }
+
+    #[Override]
     public function persist(Order $order): void {
         $this->em->persist($order);
         $this->em->flush();
