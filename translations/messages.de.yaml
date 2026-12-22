@@ -84,7 +84,7 @@ settings:
         label: Bestellungen-Einstellungen
         status:
             label: Schüler-Status
-            help: Es können nur Bestellungen für Schülerinnen und Schüler mit den hier definierten Status ein Ticket bestellen.
+            help: Nur für Schülerinnen und Schüler mit einem der hier definierten Status kann ein Ticket bestellt werden. Der Status muss so geschrieben sein wie in der Schülerliste, z. B. Aktive. Ohne Eintrag gibt es keine Einschränkung.
         school:
             label: Schule
             help: Legt die eigene Schule fest.
@@ -276,6 +276,7 @@ orders:
             profile_incomplete: Die Stammdaten sind nicht vollständig. Bitte nachtragen.
             distance_too_short: "Die Distanz zur Schule von %distance% km ist zu gering (Mindestdistanz ist %minimum% km)."
             last_grade: "Für das nächste Schuljahr ist keine Bestellung möglich, da %grade% die letzte Jahrgangsstufe ist."
+            status: Für dieses Kind ist derzeit keine Bestellung möglich. Bei Fragen hilft das Sekretariat weiter.
 
 
 distance: '%distance% km'

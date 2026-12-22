@@ -87,6 +87,16 @@ class ContinueOrdersTest extends FunctionalTestCase {
         $this->assertCount(0, $this->findNewOrder('Erik')->getSiblings());
     }
 
+    public function testOrderOfStudentWhoLeftIsNotContinued(): void {
+        $id = $this->createOrder('90001', null, '-1 year')->getId();
+        $this->findStudent('90001')->setStatus('Abgänger');
+        $this->em()->flush();
+
+        $this->continueOrder($id);
+
+        $this->assertSame($id, $this->findNewOrder('Erik')->getId());
+    }
+
     private function continueOrder(int $id): void {
         self::getContainer()->get(ContinueOrderMessageHandler::class)(new ContinueOrderMessage($id, [ ]));
         $this->em()->clear();

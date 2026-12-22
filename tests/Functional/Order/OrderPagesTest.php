@@ -7,8 +7,10 @@ use App\Entity\Order;
 use App\Entity\School;
 use App\Entity\StudentSibling;
 use App\Entity\User;
+use App\Settings\OrderSettings;
 use App\Tests\Functional\FunctionalTestCase;
 use DateTime;
+use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class OrderPagesTest extends FunctionalTestCase {
@@ -44,6 +46,32 @@ class OrderPagesTest extends FunctionalTestCase {
 
         $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90002')->getUuid()));
         self::assertResponseIsSuccessful();
+    }
+
+    /**
+     * @return iterable<string, array{string[], bool}>
+     */
+    public static function requiredStatus(): iterable {
+        yield 'status of the student' => [ [ 'Neuaufnahme', '2' ], true ];
+        yield 'other status' => [ [ 'Aktive' ], false ];
+        yield 'no status' => [ [ ], true ];
+    }
+
+    /**
+     * @param string[] $requiredStatus
+     */
+    #[DataProvider('requiredStatus')]
+    public function testOrderingDependsOnStatus(array $requiredStatus, bool $canOrder): void {
+        $settingsManager = self::getContainer()->get(SettingsManagerInterface::class);
+        $settingsManager->get(OrderSettings::class)->requiredStatusForOrder = $requiredStatus;
+        $settingsManager->save();
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', '/orders');
+        self::assertSelectorCount($canOrder ? 0 : 2, '.bs-callout-warning');
+
+        $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));
+        $canOrder ? self::assertResponseIsSuccessful() : self::assertResponseRedirects('http://localhost/orders');
     }
 
     /**
