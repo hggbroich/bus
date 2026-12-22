@@ -277,6 +277,8 @@ class OrderCrudController extends AbstractCrudController
 
             FormField::addColumn(6),
             BooleanField::new('sgb12', 'SGB12')
+                ->setHelp('Bitte beim Schüler ändern. Das Portal übernimmt es in dessen Bestellungen für das laufende und das kommende Schuljahr.')
+                ->setDisabled()
                 ->hideOnIndex(),
 
             FormField::addTab('Kontodaten'),
