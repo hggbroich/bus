@@ -18,9 +18,10 @@
             <li>Fortgeschrieben werden die Bestellungen des Schuljahrs {{ (schoolYear - 1)|school_year }}. Die neuen Bestellungen gehören zum Schuljahr {{ schoolYear|school_year }}.</li>
             {% endif %}
             <li>Die Bestellung wird dem Benutzer zugeordnet, der die bisherige Bestellung aufgegeben hat.</li>
-            <li>Falls der Benutzer nicht mehr existiert, der die Bestellung aufgegeben hat, wird keine neue Bestellung erstellt. Die Eltern müssen dann wieder aktiv werden.</li>
+            <li>Falls der Benutzer nicht mehr existiert, der die Bestellung aufgegeben hat, wird keine neue Bestellung erstellt. Die Eltern müssen dann wieder aktiv werden, bei Bestellungen des Sekretariats das Sekretariat.</li>
             <li>Die Operation kann mehrfach gestartet werden. Sofern es für das neue Schuljahr bereits eine Bestellung gibt, wird keine neue Bestellung angelegt.</li>
             <li>Bevor eine neue Bestellung angelegt wird, wird - wie bei der manuellen Eingabe einer Bestellung - geprüft, ob dies möglich ist. Es gelten alle Regeln, die für Eltern gelten (bspw. Entfernungen).</li>
+            <li>Bestellungen des Sekretariats werden ebenfalls fortgeschrieben. Für sie gelten dieselben Regeln, nur muss das Profil nicht vollständig sein. Fehlende Angaben werden aus der bisherigen Bestellung übernommen.</li>
         </ul>
     </div>
 {% endblock %}

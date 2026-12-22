@@ -84,41 +84,44 @@ readonly class ContinueOrderMessageHandler {
 
         $user = $this->userRepository->findOneByUsername($oldOrder->getCreatedBy());
 
-        if($user === null) { // The user who created the old order is no longer available
+        if($user === null || !$this->canBeContinuedBy($user, $oldOrder)) { // The user is no longer available or must not order for the student
             return;
         }
 
-        $token = new UsernamePasswordToken($user, 'secured', $user->getRoles());
-        if($this->accessDecisionManager->decide($token, [ OrderVoter::PLACE ], $oldOrder->getStudent()) !== true) { // Check if user is allowed to place an order for the given student
-            return;
-        }
+        $isPlacedByParents = $user->getAssociatedStudents()->contains($oldOrder->getStudent());
 
         $newOrder = new Order();
         $newOrder->setStudent($oldOrder->getStudent());
         $newOrder->setSchoolYear($message->schoolYear);
         $this->orderFiller->copyProfileToOrder($newOrder, $oldOrder->getStudent());
-        $this->addSiblingsListingStudent($newOrder, $user);
+        $this->addSiblingsListingStudent($newOrder, $isPlacedByParents ? $user : null);
         $this->orderFiller->applyFromOtherOrder($newOrder, $oldOrder);
+
+        if(!$isPlacedByParents) {
+            $this->orderFiller->completeFromOtherOrder($newOrder, $oldOrder);
+        }
+
         // Nobody changes the account here, so its last change stays the one of the old order.
         $newOrder->takeAccountChangeFrom($oldOrder);
         $newOrder->setConfirmations($oldOrder->getConfirmations());
 
-        // Only siblings assigned to the user may be listed, and only siblings with a ticket count. A sibling with an order
-        // of its own has one already, others must still be able to get one.
+        // Parents may list only siblings assigned to them, and only siblings with a ticket count. A sibling with an order
+        // of its own has one already, others must still be able to get one. In orders of the school office, that takes a
+        // previous order, as nobody else is known to order for the sibling.
         $toDelete = [ ];
         foreach($newOrder->getSiblings() as $sibling) {
             if($sibling->getStudentAtSchool() === null) {
                 continue;
             }
 
-            if(!$user->getAssociatedStudents()->contains($sibling->getStudentAtSchool())) {
+            if($isPlacedByParents && !$user->getAssociatedStudents()->contains($sibling->getStudentAtSchool())) {
                 $toDelete[] = $sibling;
                 continue;
             }
 
             $siblingOrder = $this->orderRepository->findForStudentInSchoolYear($sibling->getStudentAtSchool(), $message->schoolYear);
 
-            if($siblingOrder === null && !$this->canGetOrder($token, $sibling->getStudentAtSchool(), $message)) {
+            if($siblingOrder === null && !$this->canGetOrder($user, $sibling->getStudentAtSchool(), $message)) {
                 $toDelete[] = $sibling;
             }
         }
@@ -134,14 +137,15 @@ readonly class ContinueOrderMessageHandler {
     }
 
     /**
-     * Parents may have ordered for another child already, for example for one who is new at this school. As that order
-     * lists the student, the new order must list the child as well.
+     * There may be an order for another child already, for example for one who is new at this school. As that order
+     * lists the student, the new order must list the child as well. The school office may list every student, parents
+     * only those assigned to them.
      */
-    private function addSiblingsListingStudent(Order $newOrder, User $user): void {
-        foreach($user->getAssociatedStudents() as $sibling) {
-            $siblingOrder = $this->orderRepository->findForStudentInSchoolYear($sibling, $newOrder->getSchoolYear());
+    private function addSiblingsListingStudent(Order $newOrder, User|null $parent): void {
+        foreach($this->orderRepository->findAllReferringTo($newOrder->getStudent(), $newOrder->getSchoolYear()) as $siblingOrder) {
+            $sibling = $siblingOrder->getStudent();
 
-            if($siblingOrder === null || !$siblingOrder->getSiblings()->exists(fn(int $key, StudentSibling $listed): bool => $listed->refersTo($newOrder->getStudent()))) {
+            if($sibling === null || ($parent !== null && !$parent->getAssociatedStudents()->contains($sibling))) {
                 continue;
             }
 
@@ -161,13 +165,29 @@ readonly class ContinueOrderMessageHandler {
 
     /**
      * The continuation places no order for an ignored grade, nor from an order it is done with, as the parents deleted
-     * the one placed before.
+     * the one placed before. The previous order of a sibling may belong to another account, such as the school office.
      */
-    private function canGetOrder(TokenInterface $token, Student $student, ContinueOrderMessage $message): bool {
-        if($this->isIgnored($student, $message) || $this->orderRepository->findForStudentInSchoolYear($student, $message->schoolYear - 1)?->getContinuedAt() !== null) {
+    private function canGetOrder(User $user, Student $student, ContinueOrderMessage $message): bool {
+        $oldOrder = $this->orderRepository->findForStudentInSchoolYear($student, $message->schoolYear - 1);
+
+        if($this->isIgnored($student, $message) || $oldOrder?->getContinuedAt() !== null) {
             return false;
         }
 
-        return $this->accessDecisionManager->decide($token, [ OrderVoter::PLACE ], $student) === true;
+        if($this->accessDecisionManager->decide($this->createToken($user), [ OrderVoter::PLACE ], $student) === true) {
+            return true;
+        }
+
+        $owner = $oldOrder === null ? null : $this->userRepository->findOneByUsername($oldOrder->getCreatedBy());
+
+        return $owner !== null && $this->canBeContinuedBy($owner, $oldOrder);
+    }
+
+    private function canBeContinuedBy(User $user, Order $oldOrder): bool {
+        return $this->accessDecisionManager->decide($this->createToken($user), [ OrderVoter::CONTINUE ], $oldOrder) === true;
+    }
+
+    private function createToken(User $user): TokenInterface {
+        return new UsernamePasswordToken($user, 'secured', $user->getRoles());
     }
 }

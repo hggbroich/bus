@@ -4,8 +4,10 @@ namespace App\Repository;
 
 use App\Entity\Order;
 use App\Entity\Student;
+use App\Entity\StudentSibling;
 use DateTime;
 use Doctrine\DBAL\LockMode;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Query;
 use Override;
 
@@ -103,6 +105,27 @@ class OrderRepository extends AbstractRepository implements OrderRepositoryInter
             ->setParameter('student', $student)
             ->getQuery()
             ->getResult();
+    }
+
+    #[Override]
+    public function findAllReferringTo(Student $student, int $schoolYear): array {
+        $orders = $this->em->createQueryBuilder()
+            ->select('o')
+            ->distinct()
+            ->from(Order::class, 'o')
+            ->join('o.siblings', 's')
+            ->where('o.schoolYear = :schoolYear')
+            ->andWhere('s.studentAtSchool = :student OR (s.studentAtSchool IS NULL AND s.birthday = :birthday)')
+            ->setParameter('schoolYear', $schoolYear)
+            ->setParameter('student', $student)
+            ->setParameter('birthday', $student->getBirthday(), Types::DATE_MUTABLE)
+            ->getQuery()
+            ->getResult();
+
+        return array_values(array_filter(
+            $orders,
+            fn(Order $order): bool => $order->getSiblings()->exists(fn(int $key, StudentSibling $sibling): bool => $sibling->refersTo($student))
+        ));
     }
 
     #[Override]

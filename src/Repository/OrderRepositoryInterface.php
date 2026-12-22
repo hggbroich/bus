@@ -25,6 +25,13 @@ interface OrderRepositoryInterface {
     public function findAllListingSibling(Student $student): array;
 
     /**
+     * Also finds orders which list the student from the time before they moved to this school.
+     *
+     * @return Order[]
+     */
+    public function findAllReferringTo(Student $student, int $schoolYear): array;
+
+    /**
      * @param DateTime $start
      * @param DateTime $end
      * @return Order[]

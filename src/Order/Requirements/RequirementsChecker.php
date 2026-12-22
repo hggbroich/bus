@@ -14,10 +14,17 @@ readonly class RequirementsChecker {
         #[AutowireIterator(CheckInterface::AUTOCONFIGURE_TAG)] private iterable $checks
     ) { }
 
-    public function check(Student $student): ViolationList {
+    /**
+     * @param class-string<CheckInterface>[] $except Checks that do not apply.
+     */
+    public function check(Student $student, array $except = [ ]): ViolationList {
         $violations = [ ];
 
         foreach($this->checks as $check) {
+            if(in_array($check::class, $except, true)) {
+                continue;
+            }
+
             $violations = array_merge(
                 $violations,
                 $check->check($student)
