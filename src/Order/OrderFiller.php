@@ -51,11 +51,12 @@ readonly class OrderFiller {
         // Siblings
         foreach($recent->getSiblings() as $sibling) {
             if(!$sibling->refersTo($order->getStudent()) && !$this->hasSibling($order, $sibling)) {
+                $source = $sibling->getStudentAtSchool() ?? $sibling; // the school may have corrected the data of the student
                 $order->addSibling(
                     new StudentSibling()
-                        ->setFirstname($sibling->getFirstname())
-                        ->setLastname($sibling->getLastname())
-                        ->setBirthday($sibling->getBirthday())
+                        ->setFirstname($source->getFirstname())
+                        ->setLastname($source->getLastname())
+                        ->setBirthday($source->getBirthday())
                         ->setStudentAtSchool($sibling->getStudentAtSchool())
                         ->setSchool($sibling->getStudentAtSchool() !== null ? null : $sibling->getSchool()) // only siblings at other schools have one
                 );

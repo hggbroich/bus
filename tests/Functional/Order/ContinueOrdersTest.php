@@ -8,6 +8,7 @@ use App\Order\Continuation\ContinueOrderMessage;
 use App\Order\Continuation\ContinueOrderMessageHandler;
 use App\Settings\OrderSettings;
 use App\Tests\Functional\FunctionalTestCase;
+use DateTime;
 use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -110,6 +111,22 @@ class ContinueOrdersTest extends FunctionalTestCase {
 
         self::assertResponseRedirects();
         $this->assertSame('K-4711', $this->fetchOrderRow($id)['bus_company_customer_id']);
+    }
+
+    /**
+     * The ticket depends on the order of birthdays, so all orders of a family must use the same ones.
+     */
+    public function testCurrentDataOfSiblingsIsUsed(): void {
+        $id = $this->createOrder('90001', '90002', '-1 year')->getId();
+        $this->findStudent('90002')->setFirstname('Lena Marie')->setBirthday(new DateTime('2010-07-08'));
+        $this->em()->flush();
+
+        $this->continueOrder($id);
+
+        $order = $this->findNewOrder('Erik');
+        $sibling = $order->getSiblings()->first();
+        $this->assertSame([ 'Lena Marie', '2010-07-08' ], [ $sibling->getFirstname(), $sibling->getBirthday()->format('Y-m-d') ]);
+        $this->assertSame('2. Kind', $order->getTicket()->getName());
     }
 
     private function continueOrder(int $id): void {
