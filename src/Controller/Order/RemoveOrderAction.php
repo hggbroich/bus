@@ -17,6 +17,8 @@ use Symfony\Component\Routing\Attribute\Route;
 
 class RemoveOrderAction extends AbstractController {
 
+    use ChangedSiblingOrdersTrait;
+
     #[NotFoundRedirect(redirectRoute: 'orders', flashMessage: 'orders.not_found')]
     #[ForbiddenRedirect(redirectRoute: 'orders', flashMessage: 'orders.not_found')]
     #[Route('/orders/{uuid}/remove', name: 'remove_order')]
@@ -39,9 +41,10 @@ class RemoveOrderAction extends AbstractController {
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $siblingOrderUpdater->removeFromOrdersOfSiblings($order);
+            $changedOrders = $siblingOrderUpdater->removeFromOrdersOfSiblings($order);
             $orderRepository->remove($order);
             $this->addFlash('success', 'orders.remove.success');
+            $this->addFlashForChangedSiblingOrders($changedOrders);
 
             return $this->redirectToRoute('orders');
         }

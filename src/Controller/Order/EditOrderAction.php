@@ -19,6 +19,8 @@ use Symfony\Component\Routing\Attribute\Route;
 
 class EditOrderAction extends AbstractController {
 
+    use ChangedSiblingOrdersTrait;
+
     #[NotFoundRedirect(redirectRoute: 'orders', flashMessage: 'orders.not_found')]
     #[ForbiddenRedirect(redirectRoute: 'orders', flashMessage: 'orders.not_found')]
     #[Route('/orders/{uuid}/edit', name: 'edit_order')]
@@ -45,9 +47,10 @@ class EditOrderAction extends AbstractController {
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $siblingOrderUpdater->updateOrdersOfSiblings($order, $order->getCreatedBy(), $previousSiblings);
+            $changedOrders = $siblingOrderUpdater->updateOrdersOfSiblings($order, $order->getCreatedBy(), $previousSiblings);
             $orderRepository->persist($order);
             $this->addFlash('success', 'orders.edit.success');
+            $this->addFlashForChangedSiblingOrders($changedOrders);
 
             return $this->redirectToRoute('show_order', [
                 'uuid' => $order->getUuid()

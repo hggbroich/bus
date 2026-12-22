@@ -383,6 +383,35 @@ class OrderPagesTest extends FunctionalTestCase {
         $this->assertSame([ ], $this->siblingsAtSchool($erik));
     }
 
+    /**
+     * Changing one order may change those of the siblings, which parents would not notice otherwise.
+     */
+    public function testParentsSeeWhichOrdersOfSiblingsChanged(): void {
+        $erik = $this->createOrder('90001', null)->getId();
+
+        $this->submitPlaceForm('90002');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('.bs-callout-info', 'Die Bestellung von Erik wurde angepasst.');
+
+        $lena = $this->em()->getRepository(Order::class)->findOneBy([ 'firstname' => 'Lena' ]);
+        $this->submitEditForm($lena->getId(), [ 'order[iban]' => self::OTHER_IBAN ]);
+        $this->client->followRedirect();
+        self::assertSelectorTextNotContains('body', 'wurde angepasst');
+
+        $this->submitEditFormWithoutSiblings($erik);
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('.bs-callout-info', 'Die Bestellung von Lena wurde angepasst.');
+    }
+
+    public function testRemovingOrderNamesChangedOrdersOfSiblings(): void {
+        $this->createOrder('90001', '90002');
+
+        $this->removeOrder($this->createOrder('90002', '90001'));
+        $this->client->followRedirect();
+
+        self::assertSelectorTextContains('.bs-callout-info', 'Die Bestellung von Erik wurde angepasst.');
+    }
+
     public function testInvalidIbanIsReported(): void {
         $id = $this->createOrder()->getId();
 

@@ -24,6 +24,8 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 class PlaceOrderAction extends AbstractController {
 
+    use ChangedSiblingOrdersTrait;
+
     public function __construct(
         private readonly OrderRepositoryInterface $orderRepository,
         private readonly OrderSettings $orderSettings,
@@ -61,9 +63,10 @@ class PlaceOrderAction extends AbstractController {
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $this->siblingOrderUpdater->updateOrdersOfSiblings($order, $user->getUserIdentifier(), $previousSiblings);
+            $changedOrders = $this->siblingOrderUpdater->updateOrdersOfSiblings($order, $user->getUserIdentifier(), $previousSiblings);
             $this->orderRepository->persist($order);
             $this->addFlash('success', 'orders.place.success');
+            $this->addFlashForChangedSiblingOrders($changedOrders);
 
             return $this->redirectToRoute('orders');
         }
