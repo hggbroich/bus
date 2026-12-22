@@ -3,6 +3,7 @@
 namespace App\Order\Continuation;
 
 use App\Entity\Order;
+use App\Entity\Student;
 use App\Order\OrderFiller;
 use App\Repository\OrderRepositoryInterface;
 use App\Repository\UserRepositoryInterface;
@@ -44,7 +45,7 @@ readonly class ContinueOrderMessageHandler {
             return;
         }
 
-        if($oldOrder->getStudent()->getGrade() !== null && in_array($oldOrder->getStudent()->getGrade(), $message->ignoreGrades)) { // ignore students with specified grade
+        if($this->isIgnored($oldOrder->getStudent(), $message)) {
             return;
         }
 
@@ -84,7 +85,7 @@ readonly class ContinueOrderMessageHandler {
                 $this->orderSettings->windowEnd
             );
 
-            if($siblingOrder === null && $this->accessDecisionManager->decide($token, [ OrderVoter::PLACE ], $sibling->getStudentAtSchool()) !== true) {
+            if($siblingOrder === null && ($this->isIgnored($sibling->getStudentAtSchool(), $message) || $this->accessDecisionManager->decide($token, [ OrderVoter::PLACE ], $sibling->getStudentAtSchool()) !== true)) {
                 $toDelete[] = $sibling;
             }
         }
@@ -95,5 +96,9 @@ readonly class ContinueOrderMessageHandler {
 
         $newOrder->setCreatedBy($user->getUserIdentifier());
         $this->orderRepository->persist($newOrder);
+    }
+
+    private function isIgnored(Student $student, ContinueOrderMessage $message): bool {
+        return $student->getGrade() !== null && in_array($student->getGrade(), $message->ignoreGrades);
     }
 }

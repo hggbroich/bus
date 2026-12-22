@@ -129,8 +129,24 @@ class ContinueOrdersTest extends FunctionalTestCase {
         $this->assertSame('2. Kind', $order->getTicket()->getName());
     }
 
-    private function continueOrder(int $id): void {
-        self::getContainer()->get(ContinueOrderMessageHandler::class)(new ContinueOrderMessage($id, [ ]));
+    /**
+     * Siblings in an ignored grade get no order, so they do not count for the ticket.
+     */
+    public function testSiblingsInIgnoredGradeAreRemoved(): void {
+        $id = $this->createOrder('90001', '90002', '-1 year')->getId();
+        $this->findStudent('90002')->setGrade('10A');
+        $this->em()->flush();
+
+        $this->continueOrder($id, [ '10A' ]);
+
+        $this->assertCount(0, $this->findNewOrder('Erik')->getSiblings());
+    }
+
+    /**
+     * @param string[] $ignoreGrades
+     */
+    private function continueOrder(int $id, array $ignoreGrades = [ ]): void {
+        self::getContainer()->get(ContinueOrderMessageHandler::class)(new ContinueOrderMessage($id, $ignoreGrades));
         $this->em()->clear();
     }
 
