@@ -11,6 +11,9 @@ use App\Tests\Functional\FunctionalTestCase;
 use DateTime;
 use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 class ContinueOrdersTest extends FunctionalTestCase {
 
@@ -167,6 +170,21 @@ class ContinueOrdersTest extends FunctionalTestCase {
         $siblings = $this->findNewOrder('Erik')->getSiblings();
         $this->assertCount(1, $siblings);
         $this->assertSame('90002', $siblings->first()->getStudentAtSchool()?->getExternalId());
+    }
+
+    /**
+     * Settings may change while a worker is running.
+     */
+    public function testWorkerUsesCurrentSettings(): void {
+        $settings = self::getContainer()->get(OrderSettings::class);
+        $this->assertSame([ '2' ], $settings->requiredStatusForOrder);
+
+        $this->em()->getConnection()->executeStatement('UPDATE setting SET data = REPLACE(data, ?, ?)', [ '"requiredStatusForOrder":["2"]', '"requiredStatusForOrder":["Aktive"]' ]);
+        $this->em()->clear();
+        self::getContainer()->get('services_resetter')->reset();
+        self::getContainer()->get(EventDispatcherInterface::class)->dispatch(new WorkerMessageReceivedEvent(new Envelope(new ContinueOrderMessage(0, [ ])), 'async'));
+
+        $this->assertSame([ 'Aktive' ], $settings->requiredStatusForOrder);
     }
 
     /**
