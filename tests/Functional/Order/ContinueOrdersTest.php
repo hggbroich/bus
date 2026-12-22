@@ -74,6 +74,19 @@ class ContinueOrdersTest extends FunctionalTestCase {
         $this->assertCount(0, $this->findNewOrder('Erik')->getSiblings());
     }
 
+    /**
+     * A sibling in the last grade gets no order and thus does not count, but must not keep the others from theirs.
+     */
+    public function testSiblingInLastGradeIsRemoved(): void {
+        $id = $this->createOrder('90001', '90002', '-1 year')->getId();
+        $this->findStudent('90002')->setGrade('Q2');
+        $this->em()->flush();
+
+        $this->continueOrder($id);
+
+        $this->assertCount(0, $this->findNewOrder('Erik')->getSiblings());
+    }
+
     private function continueOrder(int $id): void {
         self::getContainer()->get(ContinueOrderMessageHandler::class)(new ContinueOrderMessage($id, [ ]));
         $this->em()->clear();

@@ -25,6 +25,28 @@ class OrderPagesTest extends FunctionalTestCase {
     }
 
     /**
+     * Tickets are ordered for the next school year, so the last grade gets none. Classes without a known following
+     * grade can order.
+     */
+    public function testOrderingDependsOnFollowupGrade(): void {
+        $this->findStudent('90001')->setGrade('Q2');
+        $this->findStudent('90002')->setGrade('IVK');
+        $this->em()->flush();
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', '/orders');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorCount(1, '.bs-callout-warning');
+        self::assertSelectorTextContains('.bs-callout-warning', 'da Q2 die letzte Jahrgangsstufe ist');
+
+        $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));
+        self::assertResponseRedirects('http://localhost/orders');
+
+        $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90002')->getUuid()));
+        self::assertResponseIsSuccessful();
+    }
+
+    /**
      * Showing orders checks them, but must not change them.
      */
     public function testListDoesNotChangeOrders(): void {

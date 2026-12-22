@@ -3,6 +3,7 @@
 namespace App\Grade\Followup;
 
 use App\Settings\OrderSettings;
+use InvalidArgumentException;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 readonly class FollowupGradeResolver {
@@ -18,10 +19,20 @@ readonly class FollowupGradeResolver {
 
     }
 
+    /**
+     * Schools have classes a strategy does not know, such as those for newly arrived students. They keep their name,
+     * so that these students can order as well.
+     *
+     * @return string|null The grade of the next school year or null if the student is in the last grade.
+     */
     public function resolveFollowupGrade(string|null $grade): string|null {
         foreach($this->strategies as $strategy) {
             if(get_class($strategy) === $this->orderSettings->followUpStrategy) {
-                return $strategy->resolveFollowupGrade($grade);
+                try {
+                    return $strategy->resolveFollowupGrade($grade);
+                } catch(InvalidArgumentException) {
+                    return $grade;
+                }
             }
         }
 

@@ -275,6 +275,7 @@ orders:
             error: Voraussetzungsprüfung
             profile_incomplete: Die Stammdaten sind nicht vollständig. Bitte nachtragen.
             distance_too_short: "Die Distanz zur Schule von %distance% km ist zu gering (Mindestdistanz ist %minimum% km)."
+            last_grade: "Für das nächste Schuljahr ist keine Bestellung möglich, da %grade% die letzte Jahrgangsstufe ist."
 
 
 distance: '%distance% km'
