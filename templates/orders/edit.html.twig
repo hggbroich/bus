@@ -12,6 +12,7 @@
 
 {% block content %}
     {{ form_start(form) }}
+    <input type="hidden" name="checksum" value="{{ checksum }}">
 
     {% include "_includes/student_base.html.twig" with { student: student, data: order, showFooter: false } only %}
 
