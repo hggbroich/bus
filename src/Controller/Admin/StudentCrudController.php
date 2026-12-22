@@ -251,7 +251,13 @@ class StudentCrudController extends AbstractCrudController
         if($form->isSubmitted() && $form->isValid()) {
             try {
                 $result = $importer->import($importRequest);
-                $this->addFlash('success', sprintf('%d Schüler neu importiert und %d Schüler aktualisiert.', $result->added, $result->updated));
+                $this->addFlash('success', sprintf('%d Schüler neu importiert, %d Schüler aktualisiert und %d Schüler gelöscht.', $result->added, $result->updated, $result->removed));
+
+                if(count($result->kept) > 0) {
+                    // The admin area shows messages as HTML.
+                    $names = htmlspecialchars(implode('; ', $result->kept));
+                    $this->addFlash('warning', sprintf('%d Schüler fehlen in der CSV-Datei, wurden aber nicht gelöscht, da sie in Bestellungen vorkommen. Sie haben jetzt den Status „Abgänger“: %s', count($result->kept), $names));
+                }
 
                 $url = $this->urlGenerator->setController(StudentCrudController::class)->setAction(Action::INDEX)->generateUrl();
                 return $this->redirect($url);

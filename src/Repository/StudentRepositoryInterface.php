@@ -30,6 +30,11 @@ interface StudentRepositoryInterface extends TransactionalRepositoryInterface {
      */
     public function findAllCities(): array;
 
+    /**
+     * @return int[] IDs of all students who have an order or are listed as sibling in one.
+     */
+    public function findIdsInOrders(): array;
+
     public function persist(Student $student): void;
 
     public function remove(Student $student): void;
