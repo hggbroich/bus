@@ -56,6 +56,13 @@ class AdminPagesTest extends FunctionalTestCase {
         self::assertResponseIsSuccessful();
     }
 
+    public function testStudentIsShownOnMap(): void {
+        $this->client->request('GET', sprintf('/admin/student/%d/maps', $this->findStudent('90001')->getId()));
+
+        self::assertResponseRedirects();
+        $this->assertStringContainsString('origin=Lindenweg 4, 52146 Würselen', $this->client->getResponse()->headers->get('Location'));
+    }
+
     public function testParentsHaveNoAccess(): void {
         $this->login('eltern@example.com');
         $this->client->request('GET', '/admin/order');
