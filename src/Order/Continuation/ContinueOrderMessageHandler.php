@@ -4,6 +4,8 @@ namespace App\Order\Continuation;
 
 use App\Entity\Order;
 use App\Entity\Student;
+use App\Entity\StudentSibling;
+use App\Entity\User;
 use App\Order\OrderFiller;
 use App\Repository\OrderRepositoryInterface;
 use App\Repository\UserRepositoryInterface;
@@ -63,6 +65,7 @@ readonly class ContinueOrderMessageHandler {
         $newOrder = new Order();
         $newOrder->setStudent($oldOrder->getStudent());
         $this->orderFiller->copyProfileToOrder($newOrder, $oldOrder->getStudent());
+        $this->addSiblingsListingStudent($newOrder, $user);
         $this->orderFiller->applyFromOtherOrder($newOrder, $oldOrder);
         $newOrder->setConfirmations($oldOrder->getConfirmations());
 
@@ -96,6 +99,28 @@ readonly class ContinueOrderMessageHandler {
 
         $newOrder->setCreatedBy($user->getUserIdentifier());
         $this->orderRepository->persist($newOrder);
+    }
+
+    /**
+     * Parents may have ordered for another child already, for example for one who is new at this school. As that order
+     * lists the student, the new order must list the child as well.
+     */
+    private function addSiblingsListingStudent(Order $newOrder, User $user): void {
+        foreach($user->getAssociatedStudents() as $sibling) {
+            $siblingOrder = $this->orderRepository->findForStudentInRange($sibling, $this->orderSettings->windowStart, $this->orderSettings->windowEnd);
+
+            if($siblingOrder === null || !$siblingOrder->getSiblings()->exists(fn(int $key, StudentSibling $listed): bool => $listed->refersTo($newOrder->getStudent()))) {
+                continue;
+            }
+
+            $newOrder->addSibling(
+                new StudentSibling()
+                    ->setStudentAtSchool($sibling)
+                    ->setFirstname($sibling->getFirstname())
+                    ->setLastname($sibling->getLastname())
+                    ->setBirthday($sibling->getBirthday())
+            );
+        }
     }
 
     private function isIgnored(Student $student, ContinueOrderMessage $message): bool {

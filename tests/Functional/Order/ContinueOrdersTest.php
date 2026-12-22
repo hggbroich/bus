@@ -143,6 +143,33 @@ class ContinueOrdersTest extends FunctionalTestCase {
     }
 
     /**
+     * @return iterable<string, bool[]>
+     */
+    public static function siblingWasAtOtherSchool(): iterable {
+        yield 'not listed before' => [ false ];
+        yield 'listed from the former school' => [ true ];
+    }
+
+    /**
+     * Orders of a family list each other, regardless of whether parents ordered for a new child before the school
+     * continued the orders of the others.
+     */
+    #[DataProvider('siblingWasAtOtherSchool')]
+    public function testSiblingWithNewOrderIsAdded(bool $siblingWasAtOtherSchool): void {
+        $id = $this->createOrder('90001', null, '-1 year')->getId();
+        if($siblingWasAtOtherSchool) {
+            $this->addAsSiblingAtOtherSchool($id, '90002');
+        }
+        $this->createOrder('90002', '90001');
+
+        $this->continueOrder($id);
+
+        $siblings = $this->findNewOrder('Erik')->getSiblings();
+        $this->assertCount(1, $siblings);
+        $this->assertSame('90002', $siblings->first()->getStudentAtSchool()?->getExternalId());
+    }
+
+    /**
      * @param string[] $ignoreGrades
      */
     private function continueOrder(int $id, array $ignoreGrades = [ ]): void {
