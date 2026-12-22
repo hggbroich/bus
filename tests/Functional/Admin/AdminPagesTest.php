@@ -305,6 +305,35 @@ class AdminPagesTest extends FunctionalTestCase {
         $this->assertStringNotContainsString('990001', $this->client->getResponse()->getContent());
     }
 
+    /**
+     * Who may edit orders can also search for the students and schools of siblings, but not see their lists.
+     */
+    public function testAutocompletionOfOrderForm(): void {
+        $id = $this->createOrder()->getId();
+        $user = $this->em()->getRepository(User::class)->findOneBy([ 'username' => 'api@example.com' ]);
+        $user->setRoles([ 'ROLE_USER', 'ROLE_ORDER_ADMIN' ]);
+        $this->em()->flush();
+
+        $this->login('api@example.com');
+        $crawler = $this->client->request('GET', sprintf('/admin/order/%d/edit', $id));
+        $urls = $crawler->filter('select[data-ea-autocomplete-endpoint-url]')->each(fn($select) => $select->attr('data-ea-autocomplete-endpoint-url'));
+
+        $results = '';
+        foreach($urls as $url) {
+            $this->client->request('GET', $url . '&query=');
+            self::assertResponseIsSuccessful();
+            $results .= $this->client->getResponse()->getContent();
+        }
+
+        $this->assertStringContainsString('Mustermann', $results);
+        $this->assertStringContainsString('990002', $results);
+
+        foreach([ '/admin/student', '/admin/school' ] as $page) {
+            $this->client->request('GET', $page);
+            self::assertResponseStatusCodeSame(403);
+        }
+    }
+
     public function testCreateApiAccessToken(): void {
         $user = $this->em()->getRepository(User::class)->findOneBy([ 'username' => 'api@example.com' ]);
 
