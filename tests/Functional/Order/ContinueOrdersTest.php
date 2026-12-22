@@ -97,6 +97,21 @@ class ContinueOrdersTest extends FunctionalTestCase {
         $this->assertSame($id, $this->findNewOrder('Erik')->getId());
     }
 
+    /**
+     * Only siblings at other schools have a school. The school office thus can save a continued order.
+     */
+    public function testContinuedOrderCanBeEditedBySchool(): void {
+        $this->continueOrder($this->createOrder('90001', '90002', '-1 year')->getId());
+        $id = $this->findNewOrder('Erik')->getId();
+
+        $this->login('admin@example.com');
+        $crawler = $this->client->request('GET', sprintf('/admin/order/%d/edit', $id));
+        $this->client->submit($crawler->filter('form[name="Order"]')->form([ 'Order[busCompanyCustomerId]' => 'K-4711' ]));
+
+        self::assertResponseRedirects();
+        $this->assertSame('K-4711', $this->fetchOrderRow($id)['bus_company_customer_id']);
+    }
+
     private function continueOrder(int $id): void {
         self::getContainer()->get(ContinueOrderMessageHandler::class)(new ContinueOrderMessage($id, [ ]));
         $this->em()->clear();

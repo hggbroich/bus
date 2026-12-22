@@ -5,14 +5,12 @@ namespace App\Order;
 use App\Entity\Order;
 use App\Entity\Student;
 use App\Entity\StudentSibling;
-use App\Repository\SchoolRepositoryInterface;
 use App\Settings\OrderSettings;
 
 readonly class OrderFiller {
 
     public function __construct(
-        private OrderSettings $orderSettings,
-        private SchoolRepositoryInterface $schoolRepository
+        private OrderSettings $orderSettings
     ) { }
 
     public function copyProfileToOrder(Order $order, Student $student): Order{
@@ -50,12 +48,6 @@ readonly class OrderFiller {
         $order->setEncryptedIban($recent->getEncryptedIban());
         $order->setPreventEncryptionValue($recent->getIban());
 
-        // Refresh school so ORM knows about it
-        $ownSchool = null;
-        if($this->orderSettings->school !== null) {
-            $ownSchool = $this->schoolRepository->findById($this->orderSettings->school->getId());
-        }
-
         // Siblings
         foreach($recent->getSiblings() as $sibling) {
             if(!$sibling->refersTo($order->getStudent()) && !$this->hasSibling($order, $sibling)) {
@@ -65,7 +57,7 @@ readonly class OrderFiller {
                         ->setLastname($sibling->getLastname())
                         ->setBirthday($sibling->getBirthday())
                         ->setStudentAtSchool($sibling->getStudentAtSchool())
-                        ->setSchool($sibling->getStudentAtSchool() ? $ownSchool : $sibling->getSchool())
+                        ->setSchool($sibling->getStudentAtSchool() !== null ? null : $sibling->getSchool()) // only siblings at other schools have one
                 );
             }
         }

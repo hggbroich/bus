@@ -164,14 +164,6 @@ class OrderType extends AbstractType {
                 if($order->getId() === null) {
                     $this->fareLevelSetter->setFareLevel($order);
                 }
-
-                foreach($order->getSiblings() as $sibling) {
-                    if($sibling->getStudentAtSchool() === null || $this->orderSettings->school === null) {
-                        continue;
-                    }
-
-                    $sibling->setSchool($this->orderSettings->school);
-                }
             });
     }
 }
