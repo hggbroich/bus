@@ -82,6 +82,10 @@ readonly class SiblingOrderUpdater {
     public function removeFromOrdersOfSiblings(Order $order): array {
         $changedOrders = [ ];
 
+        if(!$this->isInWindow($order)) {
+            return $changedOrders;
+        }
+
         foreach($this->orderRepository->findAllListingSibling($order->getStudent()) as $siblingOrder) {
             if($siblingOrder->getCreatedBy() === $order->getCreatedBy() && $this->isInWindow($siblingOrder) && $this->removeSibling($siblingOrder, $order->getStudent())) {
                 $changedOrders[] = $siblingOrder;
