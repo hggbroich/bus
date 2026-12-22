@@ -17,11 +17,13 @@ use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use App\Validator as CustomAssert;
+use Override;
+use Stringable;
 
 #[Auditable]
 #[ORM\Entity]
 #[ORM\Table(name: '`order`')]
-class Order {
+class Order implements Stringable {
 
     use IdTrait;
     use UuidTrait;
@@ -537,5 +539,13 @@ class Order {
     public function setLastCheckedAt(?DateTime $lastCheckedAt): Order {
         $this->lastCheckedAt = $lastCheckedAt;
         return $this;
+    }
+
+    /**
+     * Names the order in the audit log, whose entry of a deleted order keeps nothing else.
+     */
+    #[Override]
+    public function __toString(): string {
+        return sprintf('%s, %s', $this->lastname ?? '', $this->firstname ?? '');
     }
 }

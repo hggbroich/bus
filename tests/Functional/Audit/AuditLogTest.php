@@ -2,6 +2,7 @@
 
 namespace App\Tests\Functional\Audit;
 
+use App\Entity\Order;
 use App\Tests\Functional\FunctionalTestCase;
 
 class AuditLogTest extends FunctionalTestCase {
@@ -16,6 +17,19 @@ class AuditLogTest extends FunctionalTestCase {
         $diffs = json_decode($entry['diffs'], true);
         $this->assertSame('+4924057654321', $diffs['depositorPhoneNumber']['new']);
         $this->assertSame('eltern@example.com', $entry['blame_user']);
+    }
+
+    /**
+     * The entry of a deleted order names the child, as it keeps no other data of the order.
+     */
+    public function testDeletedOrderIsRecordedWithChild(): void {
+        $id = $this->createOrder()->getId();
+
+        $this->em()->remove($this->em()->find(Order::class, $id));
+        $this->em()->flush();
+
+        $diffs = json_decode($this->fetchAuditRows('order_audit', $id, 'remove')[0]['diffs'], true);
+        $this->assertSame('Mustermann, Erik', $diffs['label']);
     }
 
     public function testChangeOfSiblingIsRecorded(): void {
