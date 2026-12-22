@@ -3,6 +3,8 @@
 namespace App\Form;
 
 use App\Entity\Order;
+use App\Entity\Student;
+use App\Entity\StudentSibling;
 use App\FareLevel\FareLevelSetter;
 use App\Form\Type\IbanType;
 use App\Form\Type\PhoneNumberType;
@@ -54,6 +56,15 @@ class OrderType extends AbstractType {
         });
     }
 
+    /**
+     * @return Student[]
+     */
+    private function getListedStudents(Order|null $order): array {
+        $students = $order?->getSiblings()->map(fn(StudentSibling $sibling): Student|null => $sibling->getStudentAtSchool())->toArray() ?? [ ];
+
+        return array_values(array_filter($students));
+    }
+
     public function buildForm(FormBuilderInterface $builder, array $options): void {
         $builder
             ->add('depositorFirstname', TextType::class, [
@@ -97,7 +108,8 @@ class OrderType extends AbstractType {
                 'allow_delete' => true,
                 'by_reference' => false,
                 'entry_options' => [
-                    'exclude_student' => $options['exclude_student']
+                    'exclude_student' => $options['exclude_student'],
+                    'listed_students' => $this->getListedStudents($builder->getData())
                 ]
             ])
             ->addEventListener(FormEvents::PRE_SUBMIT, function (FormEvent $event) {

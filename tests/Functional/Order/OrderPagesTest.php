@@ -206,6 +206,21 @@ class OrderPagesTest extends FunctionalTestCase {
         $this->assertNotContains((string)$this->findStudent('90002')->getId(), $offered);
     }
 
+    /**
+     * The school may list a sibling who is assigned to other parents only. Parents must be able to save such an order.
+     */
+    public function testSiblingAssignedToOtherParentsIsKeptWhenEditing(): void {
+        $id = $this->createOrder()->getId();
+        $this->em()->getRepository(User::class)->findOneBy([ 'username' => 'eltern@example.com' ])->removeAssociatedBorrower($this->findStudent('90002'));
+        $this->em()->flush();
+
+        $this->submitEditForm($id, [ 'order[iban]' => self::OTHER_IBAN ]);
+
+        self::assertResponseRedirects();
+        $this->em()->clear();
+        $this->assertSame('90002', $this->em()->find(Order::class, $id)->getSiblings()->first()->getStudentAtSchool()?->getExternalId());
+    }
+
     public function testInvalidIbanIsReported(): void {
         $id = $this->createOrder()->getId();
 
