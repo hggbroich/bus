@@ -19,7 +19,7 @@
         "eightpoints/guzzle-bundle": "^9.0",
         "jbtronics/settings-bundle": ">=3.3.1",
         "knplabs/knp-menu-bundle": "^3.7",
-        "league/commonmark": "^2.10.14",
+        "league/commonmark": "^2.11.1",
         "league/csv": "^9.31.1",
         "lightsaml2/sp-bundle": "^5.0",
         "lightsaml2/symfony-bridge": "^6.0",
@@ -63,7 +63,7 @@
         "symfony/yaml": "^8.2.2",
         "twig/extra-bundle": "^2.12|^3.31.0",
         "twig/markdown-extra": "^3.31.1",
-        "twig/twig": "^2.12|^3.31.1",
+        "twig/twig": "^2.12|^3.32.1",
         "zenstruck/messenger-monitor-bundle": "^0.9.0"
     },
     "config": {
