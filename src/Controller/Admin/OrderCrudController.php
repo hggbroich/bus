@@ -21,8 +21,11 @@ use App\Order\Check\OrderChecker;
 use App\Order\Continuation\ContinueOrderManager;
 use App\Order\Continuation\ContinueOrdersRequest;
 use App\Order\Continuation\ContinueOrdersType;
+use App\Order\CurrentSchoolYear;
 use App\Order\OrderFiller;
 use App\Order\SiblingOrderUpdater;
+use App\Order\StudentDifferenceFinder;
+use App\Repository\OrderRepositoryInterface;
 use App\Repository\StudentRepositoryInterface;
 use App\Settings\OrderSettings;
 use App\UI\SchoolYearFormatter;
@@ -74,7 +77,8 @@ class OrderCrudController extends AbstractCrudController
         private readonly OrderSettings $orderSettings,
         private readonly SchoolYearFormatter $schoolYearFormatter,
         private readonly TranslatorInterface $translator,
-        private readonly SiblingOrderUpdater $siblingOrderUpdater
+        private readonly SiblingOrderUpdater $siblingOrderUpdater,
+        private readonly StudentDifferenceFinder $studentDifferenceFinder
     ) {
 
     }
@@ -163,6 +167,10 @@ class OrderCrudController extends AbstractCrudController
             ->linkToCrudAction('showIncorrect')
             ->createAsGlobalAction();
 
+        $showDifferencesAction = Action::new('differences', 'Abweichungen vom Schüler anzeigen', 'fas fa-not-equal')
+            ->linkToCrudAction('showDifferences')
+            ->createAsGlobalAction();
+
         $continueAction = Action::new('continue', 'Bestellungen fortschreiben')
             ->linkToCrudAction('continueOrders')
             ->createAsGlobalAction();
@@ -179,6 +187,7 @@ class OrderCrudController extends AbstractCrudController
             ->add(Crud::PAGE_INDEX, $exportBezRegAction)
             ->add(Crud::PAGE_INDEX, $checkAction)
             ->add(Crud::PAGE_INDEX, $showInvalidAction)
+            ->add(Crud::PAGE_INDEX, $showDifferencesAction)
             ->add(Crud::PAGE_INDEX, $continueAction)
             ->add(Crud::PAGE_INDEX, Action::DETAIL)
             ->remove(Crud::PAGE_INDEX, Action::NEW)
@@ -194,6 +203,7 @@ class OrderCrudController extends AbstractCrudController
 
         $violations = $this->orderChecker->check($order);
         $responseParameters->set('violations', $violations);
+        $responseParameters->set('differences', $this->studentDifferenceFinder->find($order));
 
         return $responseParameters;
     }
@@ -483,6 +493,24 @@ class OrderCrudController extends AbstractCrudController
             ->set('filters[isIncorrect]', '1')
             ->generateUrl();
         return $this->redirect($url);
+    }
+
+    #[AdminRoute('/differences')]
+    public function showDifferences(OrderRepositoryInterface $orderRepository, CurrentSchoolYear $currentSchoolYear): Response {
+        $rows = [ ];
+
+        foreach($orderRepository->findAllFromSchoolYear($currentSchoolYear->get()) as $order) {
+            $differences = $this->studentDifferenceFinder->find($order);
+
+            if(count($differences) > 0) {
+                $rows[] = [ 'order' => $order, 'differences' => $differences ];
+            }
+        }
+
+        return $this->render('admin/pages/orders/differences.html.twig', [
+            'rows' => $rows,
+            'header' => 'Abweichungen vom Schüler'
+        ]);
     }
 
     #[AdminRoute('/create')]

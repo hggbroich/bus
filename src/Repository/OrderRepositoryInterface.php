@@ -37,6 +37,11 @@ interface OrderRepositoryInterface {
     public function findAllInSchoolYear(int $schoolYear): array;
 
     /**
+     * @return Order[] Orders of this and all later school years.
+     */
+    public function findAllFromSchoolYear(int $schoolYear): array;
+
+    /**
      * @param int $id
      * @return Order|null
      */

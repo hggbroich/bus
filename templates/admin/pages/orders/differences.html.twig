@@ -1,0 +1,31 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+
+{% block page_title %}{{ header }}{% endblock %}
+{% block content_title %}{{ header }}{% endblock %}
+
+{% block main %}
+    <p>Diese Bestellungen des laufenden und der späteren Schuljahre weichen von den Daten des Schülers ab. Die Seite der Bestellung zeigt beide Werte.</p>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Bestellung</th>
+                <th>Schuljahr</th>
+                <th>Abweichende Angaben</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+                <tr>
+                    <td><a href="{{ path('admin_order_edit', { entityId: row.order.id }) }}">{{ row.order.lastname }}, {{ row.order.firstname }}</a></td>
+                    <td>{{ row.order.schoolYear|school_year }}</td>
+                    <td>{{ row.differences|map(difference => difference.label)|join(', ') }}</td>
+                </tr>
+            {% else %}
+                <tr>
+                    <td colspan="3">Keine Bestellung weicht ab.</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% endblock %}

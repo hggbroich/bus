@@ -1,0 +1,24 @@
+{% if differences is defined and differences is not empty %}
+    <div class="alert alert-info mb-2">
+        <p>Beim Schüler steht etwas anderes als in dieser Bestellung. Die Bestellung ändert sich dadurch nicht. Bitte berichtigen, falls die Angaben des Schülers auch hier gelten. Nach einem Umzug kann der Unterschied richtig sein. Angaben zu Geschwistern bitte im Reiter „Geschwister“ ändern. SGB12 lässt sich nur beim Schüler ändern. Steht es dort schon richtig, bitte dort einmal umstellen und speichern, dann zurückstellen und wieder speichern.</p>
+
+        <table class="table table-sm mb-0">
+            <thead>
+                <tr>
+                    <th>Angabe</th>
+                    <th>Bestellung</th>
+                    <th>Schüler</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for difference in differences %}
+                    <tr>
+                        <td>{{ difference.label }}</td>
+                        <td>{{ difference.valueOfOrder ?? 'fehlt' }}</td>
+                        <td>{{ difference.valueOfStudent }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endif %}

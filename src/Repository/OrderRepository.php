@@ -120,6 +120,23 @@ class OrderRepository extends AbstractRepository implements OrderRepositoryInter
     }
 
     #[Override]
+    public function findAllFromSchoolYear(int $schoolYear): array {
+        return $this->em->createQueryBuilder()
+            ->select(['o', 's', 'sibling', 'studentAtSchool'])
+            ->from(Order::class, 'o')
+            ->join('o.student', 's')
+            ->leftJoin('o.siblings', 'sibling')
+            ->leftJoin('sibling.studentAtSchool', 'studentAtSchool')
+            ->where('o.schoolYear >= :schoolYear')
+            ->setParameter('schoolYear', $schoolYear)
+            ->orderBy('o.lastname')
+            ->addOrderBy('o.firstname')
+            ->addOrderBy('o.schoolYear')
+            ->getQuery()
+            ->getResult();
+    }
+
+    #[Override]
     public function findOneById(int $id): ?Order {
         return $this->em->createQueryBuilder()
             ->select(['o', 's'])

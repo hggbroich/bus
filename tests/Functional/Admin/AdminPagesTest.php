@@ -39,7 +39,7 @@ class AdminPagesTest extends FunctionalTestCase {
             $pages[] = sprintf('/admin/%s/new', $entity);
         }
 
-        array_push($pages, '/admin/order/create', '/admin/order/export', '/admin/order/export/siblings', '/admin/order/export/bezreg', '/admin/order/continue');
+        array_push($pages, '/admin/order/create', '/admin/order/export', '/admin/order/export/siblings', '/admin/order/export/bezreg', '/admin/order/continue', '/admin/order/differences');
         array_push($pages, '/admin/student/import', '/admin/student/import/buscompany', '/admin/student/import/studentdata');
         array_push($pages, '/admin/settings/app', '/admin/settings/orders', '/admin/settings/profile', '/admin/settings/export');
         array_push($pages, '/admin/logs', '/admin/messenger', '/admin/messenger/history', '/admin/audit');
