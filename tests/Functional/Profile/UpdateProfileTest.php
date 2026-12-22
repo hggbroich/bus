@@ -2,7 +2,9 @@
 
 namespace App\Tests\Functional\Profile;
 
+use App\Profile\ProfileCompleteChecker;
 use App\Tests\Functional\FunctionalTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class UpdateProfileTest extends FunctionalTestCase {
 
@@ -12,6 +14,33 @@ class UpdateProfileTest extends FunctionalTestCase {
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'Erik');
+    }
+
+    /**
+     * @return iterable<string, array{float, float, bool}>
+     */
+    public static function distances(): iterable {
+        yield 'entered by parents' => [ 6.2, 0.0, true ];
+        yield 'confirmed by school only' => [ 0.0, 6.2, true ];
+        yield 'missing' => [ 0.0, 0.0, false ];
+    }
+
+    #[DataProvider('distances')]
+    public function testDistanceToSchoolIsRequired(float $distance, float $confirmedDistance, bool $isComplete): void {
+        $student = $this->findStudent('90001')
+            ->setDistanceToSchool($distance)
+            ->setConfirmedDistanceToSchool($confirmedDistance);
+
+        $this->assertSame($isComplete, self::getContainer()->get(ProfileCompleteChecker::class)->isProfileCompletedByParents($student));
+    }
+
+    #[DataProvider('distances')]
+    public function testDistanceToPublicSchoolIsRequired(float $distance, float $confirmedDistance, bool $isComplete): void {
+        $student = $this->findStudent('90001')
+            ->setDistanceToPublicSchool($distance)
+            ->setConfirmedDistanceToPublicSchool($confirmedDistance);
+
+        $this->assertSame($isComplete, self::getContainer()->get(ProfileCompleteChecker::class)->isProfileCompletedByParents($student));
     }
 
     public function testConfirmedDistanceIsResetIfParentsChangeDistance(): void {
