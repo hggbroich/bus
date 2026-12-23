@@ -6,6 +6,7 @@ use App\Entity\ApiAccessToken;
 use App\Entity\Order;
 use App\Entity\User;
 use App\Import\Cities\OpenPlzApiClient;
+use App\Order\Continuation\ContinueOrderMessage;
 use App\Settings\AppSettings;
 use App\Settings\ExportSettings;
 use App\Settings\ImportSettings;
@@ -19,6 +20,7 @@ use GuzzleHttp\Psr7\Response;
 use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
+use Symfony\Component\Messenger\MessageBusInterface;
 
 class AdminPagesTest extends FunctionalTestCase {
 
@@ -487,6 +489,35 @@ class AdminPagesTest extends FunctionalTestCase {
         $this->assertSame(990001, $settings->school->getSchoolNumber());
     }
 
+    /**
+     * All orders of one run must be continued with the same rules.
+     *
+     * @param array<string, mixed> $collections
+     */
+    #[TestWith([ [ 'form[minimumDistanceSekI]' => '9' ] ])]
+    #[TestWith([ [ 'form[schoolYear]' => '2027' ] ])]
+    #[TestWith([ [ ], [ 'requiredStatusForOrder' => [ 1 => 'Aktive' ] ] ])]
+    public function testRulesStayWhileContinuationRuns(array $values, array $collections = [ ]): void {
+        $before = $this->fetchOrderSettings();
+        $this->startContinuation();
+
+        $this->postSettings('orders', $values, $collections);
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.alert-danger', 'Fortschreibung läuft noch');
+        $this->assertSame($before, $this->fetchOrderSettings());
+    }
+
+    public function testOtherSettingsAreSavedWhileContinuationRuns(): void {
+        $this->startContinuation();
+
+        $this->submitSettings('orders', [ 'form[checkWindowStart]' => '2026-04-01', 'form[checkWindowEnd]' => '2026-07-31', 'form[legalAge]' => '19' ]);
+
+        $settings = $this->getSettings(OrderSettings::class);
+        $this->assertSame('2026-04-01', $settings->checkWindowStart->format('Y-m-d'));
+        $this->assertSame(19, $settings->legalAge);
+    }
+
     public function testSaveProfileSettings(): void {
         $this->submitSettings('profile', [ 'form[lockStopIfDistanceIsConfirmed]' => true ]);
 
@@ -665,17 +696,31 @@ class AdminPagesTest extends FunctionalTestCase {
         $this->assertCount(1, $this->em()->find(Order::class, $lena)->getSiblings());
     }
 
+    private function submitSettings(string $page, array $values, array $collections = [ ]): void {
+        $this->postSettings($page, $values, $collections);
+        self::assertResponseRedirects();
+    }
+
     /**
      * @param array<string, mixed> $values
      * @param array<string, mixed> $collections Values of collections, the fields of which are added by JavaScript
      */
-    private function submitSettings(string $page, array $values, array $collections = [ ]): void {
+    private function postSettings(string $page, array $values, array $collections): void {
         $crawler = $this->client->request('GET', sprintf('/admin/settings/%s', $page));
         self::assertResponseIsSuccessful();
 
         $form = $crawler->filter('form[name="form"]')->form($values);
         $this->client->request('POST', $form->getUri(), array_merge_recursive($form->getPhpValues(), [ 'form' => $collections ]));
-        self::assertResponseRedirects();
+    }
+
+    private function startContinuation(): void {
+        $id = $this->createOrder('90001', null, schoolYear: 2025)->getId();
+        self::getContainer()->get(MessageBusInterface::class)->dispatch(new ContinueOrderMessage($id, [ ], 2026));
+        self::$kernel->reboot(null); // the settings in use belong to entities which are no longer managed
+    }
+
+    private function fetchOrderSettings(): array {
+        return $this->em()->getConnection()->fetchAllAssociative('SELECT * FROM setting ORDER BY id');
     }
 
     /**
