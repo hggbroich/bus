@@ -211,6 +211,7 @@ class StudentCrudController extends AbstractCrudController
             NumberField::new('distanceToPublicSchool')
                 ->setLabel('Distanz zur öffentlichen Schule (Eltern)')
                 ->setRequired(false)
+                ->setFormTypeOption('empty_data', '0')
                 ->setHelp('in km')
                 ->hideOnIndex(),
             BooleanField::new('isDistanceToPublicSchoolConfirmed', 'Distanz zur öff. Schule bestätigt')
@@ -221,6 +222,7 @@ class StudentCrudController extends AbstractCrudController
             DistanceField::new('confirmedDistanceToPublicSchool')
                 ->setLabel('Distanz zur öffentlichen Schule (geprüft)')
                 ->setRequired(false)
+                ->setFormTypeOption('empty_data', '0')
                 ->setHelp('in km')
                 ->setFormTypeOption('school_field_id', 'Student_publicSchool_autocomplete')
                 ->hideOnIndex(),
@@ -229,6 +231,7 @@ class StudentCrudController extends AbstractCrudController
             NumberField::new('distanceToSchool')
                 ->setLabel('Distanz zur Schule (Eltern)')
                 ->setRequired(false)
+                ->setFormTypeOption('empty_data', '0')
                 ->setHelp('in km')
                 ->hideOnIndex(),
             BooleanField::new('isDistanceToSchoolConfirmed', 'Distanz zur Schule bestätigt')
@@ -239,6 +242,7 @@ class StudentCrudController extends AbstractCrudController
             DistanceField::new('confirmedDistanceToSchool')
                 ->setLabel('Distanz zur Schule (geprüft)')
                 ->setRequired(false)
+                ->setFormTypeOption('empty_data', '0')
                 ->setHelp('in km')
                 ->hideOnIndex(),
         ];

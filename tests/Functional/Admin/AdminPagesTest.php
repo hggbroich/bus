@@ -276,6 +276,27 @@ class AdminPagesTest extends FunctionalTestCase {
     }
 
     /**
+     * The school withdraws a confirmation by clearing the distance.
+     */
+    public function testEmptyDistanceIsNotConfirmed(): void {
+        $crawler = $this->client->request('GET', sprintf('/admin/student/%d/edit', $this->findStudent('90001')->getId()));
+
+        $this->client->submit($crawler->filter('form[name="Student"]')->form([
+            'Student[distanceToSchool]' => '',
+            'Student[confirmedDistanceToSchool]' => '',
+            'Student[distanceToPublicSchool]' => '',
+            'Student[confirmedDistanceToPublicSchool]' => ''
+        ]));
+
+        self::assertResponseRedirects();
+        $student = $this->findStudent('90001');
+        $this->assertSame(
+            [ 0.0, 0.0, 0.0, 0.0 ],
+            [ $student->getDistanceToSchool(), $student->getConfirmedDistanceToSchool(), $student->getDistanceToPublicSchool(), $student->getConfirmedDistanceToPublicSchool() ]
+        );
+    }
+
+    /**
      * Only distances changed by parents need a new confirmation.
      */
     public function testStudentAdminKeepsConfirmedDistance(): void {
