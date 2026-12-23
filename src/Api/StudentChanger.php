@@ -6,8 +6,10 @@ use App\ApiResource\StudentUpdate;
 use App\Entity\Gender;
 use App\Entity\PaymentInterval;
 use App\Entity\Student;
+use App\Import\Students\StudentStatus;
 use App\Repository\FareLevelRepositoryInterface;
 use App\Repository\StudentRepositoryInterface;
+use App\Settings\OrderSettings;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Form\Util\StringUtil;
 use Symfony\Component\PropertyAccess\PropertyAccessorInterface;
@@ -44,6 +46,7 @@ readonly class StudentChanger {
         private ReferenceResolver $resolver,
         private StudentRepositoryInterface $studentRepository,
         private FareLevelRepositoryInterface $fareLevelRepository,
+        private OrderSettings $orderSettings,
         private PropertyAccessorInterface $propertyAccessor,
         private ValidatorInterface $validator
     ) {
@@ -54,6 +57,7 @@ readonly class StudentChanger {
         $violations = new ConstraintViolationList();
         $changed = [ ];
         $city = $student->getCity();
+        $status = $student->getId() === null ? null : $student->getStatus();
         $publicSchool = $student->getPublicSchool();
 
         foreach(self::TextFields as $field) {
@@ -148,6 +152,10 @@ readonly class StudentChanger {
             }
         }
 
+        if(ApiValues::isSent($update, 'status') && !in_array($student->getStatus(), [ '', $status ], true) && !$this->isStatusKnown($student->getStatus())) {
+            $violations->add(ApiValues::violation('Diesen Status kennt das Portal nicht.', 'status', Choice::NO_SUCH_CHOICE_ERROR));
+        }
+
         // A confirmed distance belongs to the public school it was measured to. Without one sent along, the distance to
         // another school is not confirmed yet.
         if($student->getPublicSchool() !== $publicSchool && !ApiValues::isSent($update, 'confirmedDistanceToPublicSchool')) {
@@ -165,6 +173,14 @@ readonly class StudentChanger {
         }
 
         return $violations;
+    }
+
+    /**
+     * Only students with a status chosen in the settings may order, so a misspelled one would exclude the student without
+     * notice. The settings may name a status the import does not know.
+     */
+    private function isStatusKnown(string $status): bool {
+        return in_array($status, [ ...StudentStatus::Names, StudentStatus::Unknown, ...$this->orderSettings->requiredStatusForOrder ], true);
     }
 
     /**

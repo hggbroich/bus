@@ -28,7 +28,7 @@ class PatchStudentTest extends WriteApiTestCase {
 
         $this->patchStudent('90001', [
             'checksum' => $this->readStudentChecksum('90001'),
-            'status' => '6',
+            'status' => 'Externe',
             'firstname' => ' Erich ',
             'lastname' => 'Musterfrau',
             'email' => 'erich@example.com',
@@ -51,7 +51,7 @@ class PatchStudentTest extends WriteApiTestCase {
         self::assertResponseStatusCodeSame(200);
         $row = $this->fetchStudentRow('90001');
         $this->assertSame(
-            [ '6', 'Erich', 'Musterfrau', 'erich@example.com', '08B', '2012-03-05', 'd', 'Bachweg', '7', 52477, 'Alsdorf', '2021-08-01', '2027-07-31', 'K-4711', 1, $stop->getId(), null, null ],
+            [ 'Externe', 'Erich', 'Musterfrau', 'erich@example.com', '08B', '2012-03-05', 'd', 'Bachweg', '7', 52477, 'Alsdorf', '2021-08-01', '2027-07-31', 'K-4711', 1, $stop->getId(), null, null ],
             [ $row['status'], $row['firstname'], $row['lastname'], $row['email'], $row['grade'], $row['birthday'], $row['gender'], $row['street'],
               $row['house_number'], $row['plz'], $row['city'], substr($row['entrance_date'], 0, 10), substr($row['leave_date'], 0, 10),
               $row['bus_company_customer_id'], $row['sgb12'], $row['stop_id'], $row['public_school_id'], $row['payment_interval_id'] ]
@@ -240,6 +240,7 @@ class PatchStudentTest extends WriteApiTestCase {
     public static function faultyValues(): array {
         return [
             'empty status' => [ 'status', ' ' ],
+            'misspelled status' => [ 'status', 'Aktiv' ],
             'empty first name' => [ 'firstname', '' ],
             'too long last name' => [ 'lastname', str_repeat('a', 256) ],
             'invalid email' => [ 'email', 'erik' ],
