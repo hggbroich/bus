@@ -9,7 +9,8 @@ class GetFunctionsActionTest extends CreateApiTestCase {
     private const array Requests = [
         'changeOrders' => [ 'PATCH', '/api/orders/0' ],
         'changeStudents' => [ 'PATCH', '/api/students/by-external-id/0' ],
-        'createStudents' => [ 'POST', '/api/students' ]
+        'createStudents' => [ 'POST', '/api/students' ],
+        'deleteStudents' => [ 'DELETE', '/api/students/by-external-id/0' ]
     ];
 
     /**
@@ -18,7 +19,7 @@ class GetFunctionsActionTest extends CreateApiTestCase {
     public function testFunctionsAreNamed(): void {
         $this->assertSame([
             'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
-            'changeStudents', 'clearStudentEmail', 'createStudents'
+            'changeStudents', 'clearStudentEmail', 'createStudents', 'deleteStudents'
         ], array_keys($this->requestApi('/api/functions')));
     }
 
@@ -35,7 +36,7 @@ class GetFunctionsActionTest extends CreateApiTestCase {
         ] ];
         yield 'to create and delete' => [ self::CREATE_TOKEN, [
             'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
-            'changeStudents', 'clearStudentEmail', 'createStudents'
+            'changeStudents', 'clearStudentEmail', 'createStudents', 'deleteStudents'
         ] ];
     }
 

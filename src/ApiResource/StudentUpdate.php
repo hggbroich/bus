@@ -4,7 +4,9 @@ namespace App\ApiResource;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Patch;
+use App\Api\State\StudentDeletionProcessor;
 use App\Api\State\StudentUpdateProcessor;
 use App\Api\State\StudentUpdateProvider;
 use App\Api\StrictInput;
@@ -28,6 +30,14 @@ use Symfony\Component\Validator\Constraints as Assert;
             denormalizationContext: StrictInput::Context,
             provider: StudentUpdateProvider::class,
             processor: StudentUpdateProcessor::class
+        ),
+        new Delete(
+            uriTemplate: '/students/by-external-id/{externalId}',
+            requirements: [ 'externalId' => '[^/]+' ],
+            security: "is_granted('" . ApiWriteVoter::CREATE_AND_DELETE . "')",
+            securityMessage: 'Dieses Token darf nicht anlegen und löschen.',
+            provider: StudentUpdateProvider::class,
+            processor: StudentDeletionProcessor::class
         )
     ]
 )]
