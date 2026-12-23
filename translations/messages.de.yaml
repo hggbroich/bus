@@ -308,6 +308,8 @@ profile:
         info: Einige Stammdaten müssen in der Schulverwaltung geändert werden.
         orders: Änderungen an den Stammdaten gelten für neue Bestellungen. Bestehende Bestellungen ändert auf Wunsch das Sekretariat.
         success: Stammdaten erfolgreich aktualisiert.
+        outdated: Die Stammdaten wurden inzwischen geändert. Ihre Eingaben wurden nicht gespeichert. Bitte prüfen Sie die Angaben und speichern Sie erneut.
+        locked: Die Stammdaten werden gerade geändert. Ihre Eingaben wurden nicht gespeichert. Bitte versuchen Sie es gleich noch einmal.
 
         bus_stop: Die Haltestelle ist nicht maßgeblich für die Entfernung zu den Schulen. Dazu wird ausschließlich die Adresse herangezogen.
 
