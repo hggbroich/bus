@@ -124,7 +124,7 @@ readonly class ContinueOrderMessageHandler {
             $newOrder->removeSibling($item);
         }
 
-        $newOrder->setCreatedBy($user->getUserIdentifier());
+        $newOrder->setCreatedBy($user?->getUserIdentifier() ?? $oldOrder->getCreatedBy());
         $newOrder->takeOriginFrom($oldOrder);
         // Both orders are stored at once, so a failed run leaves the old order to be continued again.
         $this->orderRepository->markAsContinued($oldOrder, DateTime::createFromImmutable($this->clock->now()));
@@ -159,7 +159,7 @@ readonly class ContinueOrderMessageHandler {
      * excluded, nor from an order it is done with, as the parents deleted the one placed before. The previous order of a
      * sibling may belong to another account, such as the school office.
      */
-    private function canGetOrder(User $user, Student $student, ContinueOrderMessage $message): bool {
+    private function canGetOrder(User|null $user, Student $student, ContinueOrderMessage $message): bool {
         $oldOrder = $this->orderRepository->findForStudentInSchoolYear($student, $message->schoolYear - 1);
 
         if($this->checker->isGradeExcluded($student, $message->ignoreGrades)
@@ -169,7 +169,7 @@ readonly class ContinueOrderMessageHandler {
             return false;
         }
 
-        if($this->accessDecisionManager->decide($this->createToken($user), [ OrderVoter::PLACE ], $student) === true) {
+        if($user !== null && $this->accessDecisionManager->decide($this->createToken($user), [ OrderVoter::PLACE ], $student) === true) {
             return true;
         }
 

@@ -2,11 +2,13 @@
 
 namespace App\Tests\Functional\Api;
 
+use App\Audit\AuditSecurityProvider;
 use App\Order\Continuation\ContinueOrderMessage;
 use App\Order\Continuation\ContinueOrderMessageHandler;
 use App\Settings\OrderSettings;
 use DateTime;
 use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 
@@ -44,6 +46,20 @@ class GetContinuationTest extends ApiTestCase {
         $this->assertSame([ 'orders.continuation.reasons.account_missing' ], array_column($rows[$erik]['reasons'], 'code'));
         $this->assertContains('orders.continuation.reasons.no_fare_level', array_column($rows[$lena]['reasons'], 'code'));
         $this->assertContains('Für den Ort Aachen gibt es keine Preisstufe.', array_column($rows[$lena]['reasons'], 'message'));
+    }
+
+    /**
+     * Employees leave and tokens are replaced. The orders of the school are continued nevertheless.
+     */
+    #[TestWith([ AuditSecurityProvider::Api ])]
+    #[TestWith([ AuditSecurityProvider::Admin ])]
+    public function testOrderOfSchoolNeedsNoUser(string $origin): void {
+        $id = $this->createOrder('90001', null, schoolYear: 2025)->getId();
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET created_by = ?, created_via = ? WHERE id = ?', [ 'weg@example.com', $origin, $id ]);
+
+        $row = $this->requestApi(self::Uri)['orders'][0];
+
+        $this->assertSame([ $id, 'possible', [ ] ], [ $row['orderId'], $row['state'], $row['reasons'] ]);
     }
 
     public function testExcludedOrdersAreShown(): void {

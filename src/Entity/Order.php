@@ -707,6 +707,14 @@ class Order implements Stringable {
         return $this->createdVia === AuditSecurityProvider::Api;
     }
 
+    /**
+     * Only the school has access to the API and the admin area. The origin of older orders is unknown.
+     */
+    #[Ignore]
+    public function isPlacedBySchool(): bool {
+        return $this->isPlacedThroughApi() || $this->createdVia === AuditSecurityProvider::Admin;
+    }
+
     public function isExcludedFromContinuation(): bool {
         return $this->excludedFromContinuation;
     }

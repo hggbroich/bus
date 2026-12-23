@@ -28,7 +28,8 @@ readonly class ContinuationChecker {
     ) { }
 
     /**
-     * @param User|null $user Whoever placed the previous order.
+     * @param User|null $user Whoever placed the previous order. Orders of the school are continued without the user as
+     * well, as employees leave and tokens are replaced.
      * @param Order|null $newOrder The order the student has for the new school year already.
      * @param string[] $excludeGrades
      */
@@ -73,15 +74,15 @@ readonly class ContinuationChecker {
     /**
      * An order of the API belongs to the school, even if the user of the token has children at the school.
      */
-    public function isPlacedByParents(Order $order, User $user): bool {
-        return !$order->isPlacedThroughApi() && $user->getAssociatedStudents()->contains($order->getStudent());
+    public function isPlacedByParents(Order $order, User|null $user): bool {
+        return !$order->isPlacedThroughApi() && $user?->getAssociatedStudents()->contains($order->getStudent()) === true;
     }
 
     /**
      * @return Violation[]
      */
     private function findObstacles(Order $previousOrder, User|null $user): array {
-        if($user === null) {
+        if($user === null && !$previousOrder->isPlacedBySchool()) {
             return [ new Violation('orders.continuation.reasons.account_missing') ];
         }
 
@@ -90,7 +91,7 @@ readonly class ContinuationChecker {
 
         if($this->isPlacedByParents($previousOrder, $user)) {
             $obstacles = $this->requirementsChecker->check($student)->violations;
-        } else if($previousOrder->isPlacedThroughApi() || $this->isSchoolOffice($user)) {
+        } else if($previousOrder->isPlacedBySchool() || $this->isSchoolOffice($user)) {
             $obstacles = $this->findObstaclesOfSchool($previousOrder, $student);
         } else {
             $obstacles[] = new Violation('orders.continuation.reasons.not_assigned');

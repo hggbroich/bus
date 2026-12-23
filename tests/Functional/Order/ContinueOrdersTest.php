@@ -713,20 +713,50 @@ class ContinueOrdersTest extends FunctionalTestCase {
     }
 
     /**
-     * An order of the API belongs to the school, even if the user of the token has no right to orders in the admin area.
-     * This also holds for the next continuation.
+     * An order placed through the API or in the admin area belongs to the school, even if its user has no right to orders
+     * or does not exist anymore. This also holds for the next continuation.
      */
-    public function testOrderOfApiIsContinuedAsOrderOfSchool(): void {
-        $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
-        $this->em()->getConnection()->executeStatement('UPDATE `order` SET created_by = ?, created_via = ? WHERE id = ?', [ 'api@example.com', AuditSecurityProvider::Api, $id ]);
+    #[TestWith([ AuditSecurityProvider::Api, 'api@example.com' ])]
+    #[TestWith([ AuditSecurityProvider::Api, 'weg@example.com' ])]
+    #[TestWith([ AuditSecurityProvider::Admin, 'api@example.com' ])]
+    #[TestWith([ AuditSecurityProvider::Admin, 'weg@example.com' ])]
+    public function testOrderPlacedBySchoolIsContinued(string $origin, string $username): void {
+        $id = $this->createOrderPlacedBySchool('90001', null, $origin, $username);
         $this->emptyProfile('90001');
 
         $this->continueOrder($id);
 
         $order = $this->findNewOrder('Erik');
         $this->assertNotSame($id, $order->getId());
-        $this->assertSame([ 'api@example.com', AuditSecurityProvider::Api ], [ $order->getCreatedBy(), $order->getCreatedVia() ]);
+        $this->assertSame([ $username, $origin ], [ $order->getCreatedBy(), $order->getCreatedVia() ]);
         $this->assertSame('S1', $order->getStop()?->getExternalId());
+    }
+
+    /**
+     * The sibling gets a new order as well, whichever of both is continued first.
+     */
+    public function testSiblingsInOrdersOfSchoolAreKeptWithoutUser(): void {
+        $erik = $this->createOrderPlacedBySchool('90001', '90002', AuditSecurityProvider::Api, 'weg@example.com');
+        $lena = $this->createOrderPlacedBySchool('90002', '90001', AuditSecurityProvider::Admin, 'weg@example.com');
+
+        $this->continueOrder($erik);
+        $this->continueOrder($lena);
+
+        $this->assertSame([ '1. Kind', '2. Kind' ], [ $this->findNewOrder('Erik')->getTicket()->getName(), $this->findNewOrder('Lena')->getTicket()->getName() ]);
+        $this->assertSame([ 1, 1 ], [ $this->findNewOrder('Erik')->getSiblings()->count(), $this->findNewOrder('Lena')->getSiblings()->count() ]);
+    }
+
+    /**
+     * Without the account, nobody knows whether the student is still assigned to the parents.
+     */
+    public function testOrderOfParentsWithoutAccountIsNotContinued(): void {
+        $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET created_by = ?, created_via = ? WHERE id = ?', [ 'weg@example.com', AuditSecurityProvider::Parents, $id ]);
+        $this->em()->clear();
+
+        $this->continueOrder($id);
+
+        $this->assertSame($id, $this->findNewOrder('Erik')->getId());
     }
 
     /**
@@ -745,11 +775,12 @@ class ContinueOrdersTest extends FunctionalTestCase {
     }
 
     /**
-     * An order of a user who is neither a parent of the student nor from the school office stays as it is.
+     * Nobody knows whether the school placed an older order. If its user is neither a parent of the student nor from the
+     * school office, it stays as it is.
      */
     public function testOrderOfUserWithoutRightIsNotContinued(): void {
         $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
-        $this->em()->getConnection()->executeStatement('UPDATE `order` SET created_by = ?, created_via = ? WHERE id = ?', [ 'api@example.com', AuditSecurityProvider::Admin, $id ]);
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET created_by = ?, created_via = NULL WHERE id = ?', [ 'api@example.com', $id ]);
 
         $this->continueOrder($id);
 
@@ -804,6 +835,14 @@ class ContinueOrdersTest extends FunctionalTestCase {
     private function createOrderOfSchoolOffice(string $externalId, string|null $siblingExternalId): int {
         $id = $this->createOrder($externalId, $siblingExternalId, '-1 year', 2025)->getId();
         $this->em()->getConnection()->executeStatement('UPDATE `order` SET created_by = ? WHERE id = ?', [ 'admin@example.com', $id ]);
+        $this->em()->clear();
+
+        return $id;
+    }
+
+    private function createOrderPlacedBySchool(string $externalId, string|null $siblingExternalId, string $origin, string $username): int {
+        $id = $this->createOrder($externalId, $siblingExternalId, '-1 year', 2025)->getId();
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET created_by = ?, created_via = ? WHERE id = ?', [ $username, $origin, $id ]);
         $this->em()->clear();
 
         return $id;
