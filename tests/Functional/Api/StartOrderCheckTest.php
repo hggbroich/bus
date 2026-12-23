@@ -2,14 +2,10 @@
 
 namespace App\Tests\Functional\Api;
 
-use App\Settings\OrderSettings;
-use DateTime;
-use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
-
 class StartOrderCheckTest extends CreateApiTestCase {
 
     public function testOrdersInCheckWindowAreChecked(): void {
-        $this->setCheckWindow(new DateTime('-1 month'), new DateTime('+1 month'));
+        $this->setCheckWindow('-1 month', '+1 month');
         $this->createOrder('90001', null);
         $this->createOrder('90002', null, '-1 year', 2025);
 
@@ -34,12 +30,5 @@ class StartOrderCheckTest extends CreateApiTestCase {
         $this->post('/api/order-checks', [ ], self::API_TOKEN);
 
         self::assertResponseStatusCodeSame(403);
-    }
-
-    private function setCheckWindow(DateTime|null $start, DateTime|null $end): void {
-        $settings = self::getContainer()->get(OrderSettings::class);
-        $settings->checkWindowStart = $start;
-        $settings->checkWindowEnd = $end;
-        self::getContainer()->get(SettingsManagerInterface::class)->save($settings);
     }
 }

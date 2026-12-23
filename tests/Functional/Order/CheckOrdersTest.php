@@ -13,6 +13,7 @@ use App\Tests\Functional\FunctionalTestCase;
 use DateTime;
 use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -56,6 +57,39 @@ class CheckOrdersTest extends FunctionalTestCase {
 
         $this->runConsoleCommand('app:orders:check');
         $this->assertSame(0, $this->em()->getConnection()->fetchOne('SELECT COUNT(*) FROM messenger_messages'));
+    }
+
+    /**
+     * Without a check there is no new result, so an incorrect order stays incorrect.
+     */
+    public function testResultStaysWhenCheckWindowChangesBeforeCheck(): void {
+        $this->setCheckWindow();
+        $id = $this->createIncorrectOrder();
+        $row = $this->fetchOrderRow($id);
+        $this->runConsoleCommand('app:orders:check');
+        $this->moveCheckWindow();
+
+        $this->runConsoleCommand('messenger:consume', [ 'receivers' => [ 'async' ], '--limit' => 1, '--time-limit' => 10 ]);
+
+        $this->assertSame(1, $this->em()->getRepository(ProcessedMessage::class)->count());
+        $this->assertSame($row, $this->fetchOrderRow($id));
+    }
+
+    /**
+     * The page checks the order as well. It tells how to get a new result, as the order stays out of the export.
+     */
+    #[TestWith([ '/admin/order/%d' ])]
+    #[TestWith([ '/admin/order/%d/edit' ])]
+    public function testResultStaysWhenOrderIsShownOutsideCheckWindow(string $page): void {
+        $id = $this->createIncorrectOrder();
+        $row = $this->fetchOrderRow($id);
+        $this->moveCheckWindow();
+        $this->login('admin@example.com');
+
+        $this->client->request('GET', sprintf($page, $id));
+
+        self::assertSelectorTextContains('.alert-warning', 'Zeitfenster in den Einstellungen erweitern');
+        $this->assertSame($row, $this->fetchOrderRow($id));
     }
 
     /**
@@ -126,12 +160,26 @@ class CheckOrdersTest extends FunctionalTestCase {
         $this->assertContains('orders.checks.public_school_no_gymnasium.message', array_map(fn(Violation $violation) => $violation->messageKey, $violations));
     }
 
-    private function setCheckWindow(): void {
-        $settingsManager = self::getContainer()->get(SettingsManagerInterface::class);
-        $orderSettings = $settingsManager->get(OrderSettings::class);
-        $orderSettings->checkWindowStart = new DateTime('-1 day');
-        $orderSettings->checkWindowEnd = new DateTime('+1 day');
-        $settingsManager->save();
+    public function testOrderInCheckWindowHasNoHint(): void {
+        $this->setCheckWindow();
+        $id = $this->createIncorrectOrder();
+        $this->login('admin@example.com');
+
+        $this->client->request('GET', sprintf('/admin/order/%d', $id));
+
+        self::assertSelectorTextNotContains('body', 'Zeitfenster in den Einstellungen erweitern');
+    }
+
+    private function createIncorrectOrder(): int {
+        $id = $this->createOrder()->getId();
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET is_incorrect = 1, last_checked_at = ? WHERE id = ?', [ '2026-01-02 03:04:05', $id ]);
+        $this->em()->clear();
+
+        return $id;
+    }
+
+    private function moveCheckWindow(): void {
+        $this->setCheckWindow('+1 month', '+2 months');
     }
 
     private function addForeignSibling(int $id, string $birthday, string|null $schoolNumber): void {

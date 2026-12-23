@@ -275,6 +275,7 @@ orders:
             own_school_distance: Distanz (%school%)
 
     checks:
+        result_kept: 'Diese Bestellung gilt weiter als fehlerhaft und fehlt deshalb im Export. Sie liegt außerhalb des Überprüfungs-Zeitfensters und wird nicht mehr geprüft. Nach einer Korrektur bitte das Zeitfenster in den Einstellungen erweitern und die Bestellungen erneut prüfen.'
         foreign_siblings:
             message: 'Die Angaben zu Geschwistern (an fremder Schule) stimmen nicht überein.'
         siblings_incomplete:

@@ -215,6 +215,7 @@ class OrderCrudController extends AbstractCrudController
 
         $violations = $this->orderChecker->check($order);
         $responseParameters->set('violations', $violations);
+        $responseParameters->set('isCheckResultKept', $order->isIncorrect() && !$this->orderChecker->isInCheckWindow($order));
         $responseParameters->set('differences', $this->studentDifferenceFinder->find($order));
 
         return $responseParameters;
