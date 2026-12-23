@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use App\Audit\AuditSecurityProvider;
 use App\Doctrine\Encryption\Attribute\Encrypt;
 use App\Doctrine\Encryption\Preview\IbanPreviewGenerator;
 use App\Utils\DistanceUtils;
@@ -231,10 +232,22 @@ class Order implements Stringable {
     private DateTime|null $continuedAt = null;
 
     /**
+     * Where the order was placed, with the same values as the origin in the audit log. Unknown for older orders.
+     */
+    #[ORM\Column(type: Types::STRING, nullable: true)]
+    private string|null $createdVia = null;
+
+    /**
      * Not stored, as it only tells the new order of a continuation from an order placed by someone.
      */
     #[Ignore]
     private bool $takenAccountChange = false;
+
+    /**
+     * Not stored. An origin taken over as unknown stays unknown.
+     */
+    #[Ignore]
+    private bool $takenOrigin = false;
 
     use TimestampableOnCreateTrait;
     use TimestampableOnUpdateTrait;
@@ -656,6 +669,36 @@ class Order implements Stringable {
     public function setContinuedAt(?DateTime $continuedAt): Order {
         $this->continuedAt = $continuedAt;
         return $this;
+    }
+
+    public function getCreatedVia(): ?string {
+        return $this->createdVia;
+    }
+
+    public function setCreatedVia(?string $createdVia): Order {
+        $this->createdVia = $createdVia;
+        return $this;
+    }
+
+    /**
+     * Takes the origin from another order, even if it is unknown there.
+     */
+    public function takeOriginFrom(Order $order): Order {
+        $this->createdVia = $order->getCreatedVia();
+        $this->takenOrigin = true;
+        return $this;
+    }
+
+    public function hasTakenOrigin(): bool {
+        return $this->takenOrigin;
+    }
+
+    /**
+     * The school decides on orders it places through the API, so nobody else has to complete them.
+     */
+    #[Ignore]
+    public function isPlacedThroughApi(): bool {
+        return $this->createdVia === AuditSecurityProvider::Api;
     }
 
     /**

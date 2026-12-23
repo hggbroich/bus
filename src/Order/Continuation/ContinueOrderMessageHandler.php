@@ -88,7 +88,7 @@ readonly class ContinueOrderMessageHandler {
             return;
         }
 
-        $isPlacedByParents = $user->getAssociatedStudents()->contains($oldOrder->getStudent());
+        $isPlacedByParents = !$oldOrder->isPlacedThroughApi() && $user->getAssociatedStudents()->contains($oldOrder->getStudent());
 
         $newOrder = new Order();
         $newOrder->setStudent($oldOrder->getStudent());
@@ -132,6 +132,7 @@ readonly class ContinueOrderMessageHandler {
         }
 
         $newOrder->setCreatedBy($user->getUserIdentifier());
+        $newOrder->takeOriginFrom($oldOrder);
         // Both orders are stored at once, so a failed run leaves the old order to be continued again.
         $this->orderRepository->markAsContinued($oldOrder, DateTime::createFromImmutable($this->clock->now()));
         $this->orderRepository->persist($newOrder);

@@ -387,6 +387,14 @@ class OrderCrudController extends AbstractCrudController
                 ->hideOnForm(),
 
             FormField::addColumn(6),
+            TextField::new('createdVia', 'Erstellt über')
+                ->formatValue(fn(string|null $via): string|null => $via === null ? null : $this->translateOrigin($via))
+                ->setDisabled()
+                ->hideOnIndex()
+                ->hideWhenCreating()
+                ->hideOnForm(),
+
+            FormField::addColumn(6),
             DateTimeField::new('createdAt', 'Erstellt am')
                 ->setDisabled()
                 ->hideWhenCreating()

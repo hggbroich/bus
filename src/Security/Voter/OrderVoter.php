@@ -125,12 +125,14 @@ class OrderVoter extends Voter {
 
         $user = $token->getUser();
 
-        // Parents must complete the profile, even if they work at the school office
-        if(!$user instanceof User || $user->getAssociatedStudents()->contains($student)) {
+        if(!$user instanceof User) {
             return false;
         }
 
-        if(!in_array('ROLE_ORDER_ADMIN', $this->roleHierarchy->getReachableRoleNames($token->getRoleNames()), true)) {
+        // An order of the API belongs to the school, whatever its token may do otherwise. Parents must complete the
+        // profile, even if they work at the school office.
+        if(!$previousOrder->isPlacedThroughApi()
+            && ($user->getAssociatedStudents()->contains($student) || !in_array('ROLE_ORDER_ADMIN', $this->roleHierarchy->getReachableRoleNames($token->getRoleNames()), true))) {
             return false;
         }
 

@@ -2,6 +2,7 @@
 
 namespace App\Tests\Functional\Order;
 
+use App\Audit\AuditSecurityProvider;
 use App\Entity\Order;
 use App\Entity\School;
 use App\Entity\Stop;
@@ -709,6 +710,50 @@ class ContinueOrdersTest extends FunctionalTestCase {
         $this->continueOrder($id);
 
         $this->assertNull($this->em()->find(Order::class, $id)->getContinuedAt());
+    }
+
+    /**
+     * An order of the API belongs to the school, even if the user of the token has no right to orders in the admin area.
+     * This also holds for the next continuation.
+     */
+    public function testOrderOfApiIsContinuedAsOrderOfSchool(): void {
+        $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET created_by = ?, created_via = ? WHERE id = ?', [ 'api@example.com', AuditSecurityProvider::Api, $id ]);
+        $this->emptyProfile('90001');
+
+        $this->continueOrder($id);
+
+        $order = $this->findNewOrder('Erik');
+        $this->assertNotSame($id, $order->getId());
+        $this->assertSame([ 'api@example.com', AuditSecurityProvider::Api ], [ $order->getCreatedBy(), $order->getCreatedVia() ]);
+        $this->assertSame('S1', $order->getStop()?->getExternalId());
+    }
+
+    /**
+     * Nobody knows where orders were placed before the portal recorded it. The continuation is no place to order.
+     */
+    public function testUnknownOriginStaysUnknown(): void {
+        $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET created_via = NULL WHERE id = ?', [ $id ]);
+        $this->em()->clear();
+
+        $this->continueOrder($id);
+
+        $order = $this->findNewOrder('Erik');
+        $this->assertNotSame($id, $order->getId());
+        $this->assertNull($order->getCreatedVia());
+    }
+
+    /**
+     * An order of a user who is neither a parent of the student nor from the school office stays as it is.
+     */
+    public function testOrderOfUserWithoutRightIsNotContinued(): void {
+        $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET created_by = ?, created_via = ? WHERE id = ?', [ 'api@example.com', AuditSecurityProvider::Admin, $id ]);
+
+        $this->continueOrder($id);
+
+        $this->assertSame($id, $this->findNewOrder('Erik')->getId());
     }
 
     private function createOrderOfSchoolOffice(string $externalId, string|null $siblingExternalId): int {
