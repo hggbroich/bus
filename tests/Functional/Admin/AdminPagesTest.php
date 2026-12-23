@@ -443,6 +443,20 @@ class AdminPagesTest extends FunctionalTestCase {
 
         $this->em()->clear();
         $this->assertTrue($this->em()->find(ApiAccessToken::class, $id)->canWrite());
+        $this->assertFalse($this->em()->find(ApiAccessToken::class, $id)->canCreateAndDelete());
+    }
+
+    public function testApiAccessTokenCanBeAllowedToCreateAndDelete(): void {
+        $id = $this->em()->getRepository(ApiAccessToken::class)->findOneBy([ 'accessTokenHash' => ApiAccessToken::hash(self::API_TOKEN) ])->getId();
+
+        $crawler = $this->client->request('GET', sprintf('/admin/api-access-token/%d/edit', $id));
+        $form = $crawler->filter('form[name="ApiAccessToken"]')->form();
+        $form['ApiAccessToken[canCreateAndDelete]']->tick();
+        $this->client->submit($form);
+        self::assertResponseRedirects();
+
+        $this->em()->clear();
+        $this->assertTrue($this->em()->find(ApiAccessToken::class, $id)->canCreateAndDelete());
     }
 
     public function testSaveAppSettings(): void {

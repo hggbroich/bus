@@ -45,6 +45,12 @@ class ApiAccessToken {
     #[ORM\Column(type: 'boolean', options: [ 'default' => false ])]
     private bool $canWrite = false;
 
+    /**
+     * A deleted record cannot be brought back, so a token which corrects data does not get this right as well.
+     */
+    #[ORM\Column(type: 'boolean', options: [ 'default' => false ])]
+    private bool $canCreateAndDelete = false;
+
     public function __construct() {
         $this->uuid = Uuid::uuid4()->toString();
     }
@@ -87,6 +93,15 @@ class ApiAccessToken {
 
     public function setCanWrite(bool $canWrite): ApiAccessToken {
         $this->canWrite = $canWrite;
+        return $this;
+    }
+
+    public function canCreateAndDelete(): bool {
+        return $this->canCreateAndDelete;
+    }
+
+    public function setCanCreateAndDelete(bool $canCreateAndDelete): ApiAccessToken {
+        $this->canCreateAndDelete = $canCreateAndDelete;
         return $this;
     }
 }
