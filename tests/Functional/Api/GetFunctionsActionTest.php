@@ -14,7 +14,8 @@ class GetFunctionsActionTest extends CreateApiTestCase {
         'createFareLevels' => [ 'POST', '/api/fare-levels' ],
         'createOrders' => [ 'POST', '/api/orders' ],
         'deleteOrders' => [ 'DELETE', '/api/orders/0' ],
-        'startContinuation' => [ 'POST', '/api/continuations' ]
+        'startContinuation' => [ 'POST', '/api/continuations' ],
+        'startOrderCheck' => [ 'POST', '/api/order-checks' ]
     ];
 
     /**
@@ -24,7 +25,8 @@ class GetFunctionsActionTest extends CreateApiTestCase {
         $this->assertSame([
             'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
             'changeStudents', 'clearStudentEmail', 'createStudents', 'deleteStudents', 'createFareLevels', 'createOrders',
-            'deleteOrders', 'changeSchoolYearOfOrders', 'excludeFromContinuation', 'readContinuation', 'startContinuation'
+            'deleteOrders', 'changeSchoolYearOfOrders', 'excludeFromContinuation', 'readContinuation', 'startContinuation',
+            'startOrderCheck'
         ], array_keys($this->requestApi('/api/functions')));
     }
 
@@ -38,12 +40,13 @@ class GetFunctionsActionTest extends CreateApiTestCase {
         ] ];
         yield 'to write' => [ self::WRITE_TOKEN, [
             'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
-            'changeStudents', 'clearStudentEmail', 'excludeFromContinuation', 'readContinuation'
+            'changeStudents', 'clearStudentEmail', 'excludeFromContinuation', 'readContinuation', 'startOrderCheck'
         ] ];
         yield 'to create and delete' => [ self::CREATE_TOKEN, [
             'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
             'changeStudents', 'clearStudentEmail', 'createStudents', 'deleteStudents', 'createFareLevels', 'createOrders',
-            'deleteOrders', 'changeSchoolYearOfOrders', 'excludeFromContinuation', 'readContinuation', 'startContinuation'
+            'deleteOrders', 'changeSchoolYearOfOrders', 'excludeFromContinuation', 'readContinuation', 'startContinuation',
+            'startOrderCheck'
         ] ];
     }
 
