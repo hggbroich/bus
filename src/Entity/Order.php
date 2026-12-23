@@ -4,6 +4,7 @@ namespace App\Entity;
 
 use App\Doctrine\Encryption\Attribute\Encrypt;
 use App\Doctrine\Encryption\Preview\IbanPreviewGenerator;
+use App\Utils\DistanceUtils;
 use DateTime;
 use DH\Auditor\Provider\Doctrine\Auditing\Annotation\Auditable;
 use DH\Auditor\Provider\Doctrine\Auditing\Annotation\Ignore as AuditIgnore;
@@ -369,7 +370,7 @@ class Order implements Stringable {
     }
 
     public function setConfirmedDistanceToPublicSchool(float $confirmedDistanceToPublicSchool): Order {
-        $this->confirmedDistanceToPublicSchool = $confirmedDistanceToPublicSchool;
+        $this->confirmedDistanceToPublicSchool = DistanceUtils::round($confirmedDistanceToPublicSchool);
         return $this;
     }
 
@@ -378,7 +379,7 @@ class Order implements Stringable {
     }
 
     public function setConfirmedDistanceToSchool(float $confirmedDistanceToSchool): Order {
-        $this->confirmedDistanceToSchool = $confirmedDistanceToSchool;
+        $this->confirmedDistanceToSchool = DistanceUtils::round($confirmedDistanceToSchool);
         return $this;
     }
 

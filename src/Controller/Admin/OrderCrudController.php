@@ -16,6 +16,7 @@ use App\Export\OrderBezReg\ExportRequest as BezRegExportRequest;
 use App\Export\OrderBezReg\ExportRequestType as BezRegExportRequestType;
 use App\FareLevel\FareLevelSetter;
 use App\Form\ChooseStudentForOrderType;
+use App\Form\DistanceType;
 use App\Form\Type\IbanType;
 use App\Order\Check\OrderChecker;
 use App\Order\Continuation\ContinueOrderManager;
@@ -287,11 +288,15 @@ class OrderCrudController extends AbstractCrudController
 
             FormField::addColumn(6),
             NumberField::new('confirmedDistanceToSchool', 'Distanz zur Schule (geprüft)')
+                ->setFormType(DistanceType::class)
+                ->setNumDecimals(1)
                 ->setHelp('in km. ' . self::OnlyThisOrderHelp)
                 ->hideOnIndex(),
 
             FormField::addColumn(6),
             NumberField::new('confirmedDistanceToPublicSchool', 'Distanz zur öffentlichen Schule (geprüft)')
+                ->setFormType(DistanceType::class)
+                ->setNumDecimals(1)
                 ->setHelp('in km. ' . self::OnlyThisOrderHelp)
                 ->hideOnIndex(),
 

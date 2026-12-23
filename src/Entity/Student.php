@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use App\Utils\DistanceUtils;
 use DateTime;
 use DH\Auditor\Provider\Doctrine\Auditing\Annotation\Auditable;
 use Doctrine\Common\Collections\ArrayCollection;
@@ -297,7 +298,7 @@ class Student implements Stringable {
     }
 
     public function setDistanceToPublicSchool(float $distanceToPublicSchool): Student {
-        $this->distanceToPublicSchool = $distanceToPublicSchool;
+        $this->distanceToPublicSchool = DistanceUtils::round($distanceToPublicSchool);
         return $this;
     }
 
@@ -306,7 +307,7 @@ class Student implements Stringable {
     }
 
     public function setDistanceToSchool(float $distanceToSchool): Student {
-        $this->distanceToSchool = $distanceToSchool;
+        $this->distanceToSchool = DistanceUtils::round($distanceToSchool);
         return $this;
     }
 
@@ -315,7 +316,7 @@ class Student implements Stringable {
     }
 
     public function setConfirmedDistanceToPublicSchool(float $confirmedDistanceToPublicSchool): Student {
-        $this->confirmedDistanceToPublicSchool = $confirmedDistanceToPublicSchool;
+        $this->confirmedDistanceToPublicSchool = DistanceUtils::round($confirmedDistanceToPublicSchool);
         return $this;
     }
 
@@ -328,7 +329,7 @@ class Student implements Stringable {
     }
 
     public function setConfirmedDistanceToSchool(float $confirmedDistanceToSchool): Student {
-        $this->confirmedDistanceToSchool = $confirmedDistanceToSchool;
+        $this->confirmedDistanceToSchool = DistanceUtils::round($confirmedDistanceToSchool);
         return $this;
     }
 

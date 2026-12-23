@@ -3,6 +3,7 @@
 namespace App\Settings;
 
 use App\Entity\School;
+use App\Form\DistanceType;
 use App\Form\SchoolType;
 use App\Grade\Followup\NrwStrategy;
 use App\Settings\Type\AssignmentStrategyType;
@@ -84,10 +85,10 @@ class OrderSettings {
     ], nullable: false)]
     public array $confirmations = [ ];
 
-    #[SettingsParameter(type: FloatType::class, label: 'settings.orders.minimum_distance_sekI.label', description: 'settings.orders.minimum_distance_sekI.help', nullable: true)]
+    #[SettingsParameter(type: FloatType::class, label: 'settings.orders.minimum_distance_sekI.label', description: 'settings.orders.minimum_distance_sekI.help', formType: DistanceType::class, nullable: true)]
     public float|null $minimumDistanceSekI = null;
 
-    #[SettingsParameter(type: FloatType::class, label: 'settings.orders.minimum_distance_sekII.label', description: 'settings.orders.minimum_distance_sekII.help', nullable: true)]
+    #[SettingsParameter(type: FloatType::class, label: 'settings.orders.minimum_distance_sekII.label', description: 'settings.orders.minimum_distance_sekII.help', formType: DistanceType::class, nullable: true)]
     public float|null $minimumDistanceSekII = null;
 
     #[SettingsParameter(type: ArrayType::class, label: 'settings.orders.sekII_grades.label', description: 'settings.orders.sekII_grades.help', options: ['type' => StringType::class ], formType: CollectionType::class, formOptions: [

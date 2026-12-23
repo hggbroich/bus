@@ -4,6 +4,7 @@ namespace App\Controller\Admin;
 
 use App\Controller\Admin\Field\DistanceField;
 use App\Entity\Student;
+use App\Form\DistanceType;
 use App\Import\BusCompanyData\BusCompanyDataImporter;
 use App\Import\BusCompanyData\ImportBusCompanyDataRequest;
 use App\Import\BusCompanyData\ImportBusCompanyDataRequestType;
@@ -232,6 +233,8 @@ class StudentCrudController extends AbstractCrudController
                 ->setRequired(false)
                 ->hideOnIndex(),
             NumberField::new('distanceToPublicSchool')
+                ->setFormType(DistanceType::class)
+                ->setNumDecimals(1)
                 ->setLabel('Distanz zur öffentlichen Schule (Eltern)')
                 ->setRequired(false)
                 ->setFormTypeOption('empty_data', '0')
@@ -252,6 +255,8 @@ class StudentCrudController extends AbstractCrudController
             FormField::addColumn(6),
             FormField::addFieldset('Eigene Schule'),
             NumberField::new('distanceToSchool')
+                ->setFormType(DistanceType::class)
+                ->setNumDecimals(1)
                 ->setLabel('Distanz zur Schule (Eltern)')
                 ->setRequired(false)
                 ->setFormTypeOption('empty_data', '0')

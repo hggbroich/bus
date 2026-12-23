@@ -607,7 +607,7 @@ class OrderPagesTest extends FunctionalTestCase {
         foreach(array_diff(array_keys($corrected), $enteredByParents) as $column) {
             $this->assertSame($corrected[$column], $row[$column], $column);
         }
-        $this->assertSame([ 'Berichtigte Strasse', $stop->getId(), $school->getId(), 7.25, 1.5 ], [ $row['street'], $row['stop_id'], $row['public_school_id'], $row['confirmed_distance_to_school'], $row['confirmed_distance_to_public_school'] ]);
+        $this->assertSame([ 'Berichtigte Strasse', $stop->getId(), $school->getId(), 7.3, 1.5 ], [ $row['street'], $row['stop_id'], $row['public_school_id'], $row['confirmed_distance_to_school'], $row['confirmed_distance_to_public_school'] ]);
     }
 
     public function testEditOrderWithNewIban(): void {

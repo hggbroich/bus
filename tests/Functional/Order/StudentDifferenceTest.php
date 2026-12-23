@@ -38,7 +38,7 @@ class StudentDifferenceTest extends FunctionalTestCase {
         yield 'house number' => [ fn(Student $student) => $student->setHouseNumber('5'), [ 'Hausnummer', '4', '5' ] ];
         yield 'postal code' => [ fn(Student $student) => $student->setPlz(52477), [ 'PLZ', '52146', '52477' ] ];
         yield 'city' => [ fn(Student $student) => $student->setCity('Alsdorf'), [ 'Ort', 'Würselen', 'Alsdorf' ] ];
-        yield 'distance to school' => [ fn(Student $student) => $student->setConfirmedDistanceToSchool(3.25), [ 'Distanz zur Schule (geprüft)', '5,1 km', '3,25 km' ] ];
+        yield 'distance to school' => [ fn(Student $student) => $student->setConfirmedDistanceToSchool(3.2), [ 'Distanz zur Schule (geprüft)', '5,1 km', '3,2 km' ] ];
         yield 'distance to public school' => [ fn(Student $student) => $student->setConfirmedDistanceToPublicSchool(1.5), [ 'Distanz zur öffentlichen Schule (geprüft)', '6,2 km', '1,5 km' ] ];
     }
 

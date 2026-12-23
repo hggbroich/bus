@@ -1,5 +1,8 @@
 {% extends "admin/form.html.twig" %}
 
+{# The browser cannot point out an empty text in a hidden editor, so it checks the minimum distances only. #}
+{% block submit %}if([...document.{{ form.vars.name }}.querySelectorAll('[pattern]')].every(input => input.reportValidity())) document.{{ form.vars.name }}.submit();{% endblock %}
+
 {% block main %}
     {{ parent() }}
 
