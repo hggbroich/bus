@@ -4,7 +4,9 @@ namespace App\ApiResource;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Patch;
+use App\Api\State\OrderDeletionProcessor;
 use App\Api\State\OrderUpdateProcessor;
 use App\Api\State\OrderUpdateProvider;
 use App\Api\StrictInput;
@@ -27,6 +29,14 @@ use Symfony\Component\Validator\Constraints as Assert;
             denormalizationContext: StrictInput::Context,
             provider: OrderUpdateProvider::class,
             processor: OrderUpdateProcessor::class
+        ),
+        new Delete(
+            uriTemplate: '/orders/{id}',
+            requirements: [ 'id' => '\d+' ],
+            security: "is_granted('" . ApiWriteVoter::CREATE_AND_DELETE . "')",
+            securityMessage: 'Dieses Token darf nicht anlegen und löschen.',
+            provider: OrderUpdateProvider::class,
+            processor: OrderDeletionProcessor::class
         )
     ]
 )]
