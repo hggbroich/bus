@@ -2,11 +2,19 @@
 
 namespace App\ApiResource;
 
+use Symfony\Component\Validator\Constraints as Assert;
+
 /**
  * What the school may send about an order, whether it creates or changes one. Only fields sent count, so the fields have
  * no default and stay unset when missing.
  */
 trait OrderFields {
+
+    /**
+     * The first year of the school year, so 2026 stands for 2026/27.
+     */
+    #[Assert\Range(min: 2000, max: 2099)]
+    public int $schoolYear;
 
     public string $firstname;
 

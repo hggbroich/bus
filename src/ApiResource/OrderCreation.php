@@ -8,7 +8,6 @@ use ApiPlatform\Metadata\Post;
 use App\Api\State\OrderCreationProcessor;
 use App\Api\StrictInput;
 use App\Security\Voter\ApiWriteVoter;
-use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * A new order through the API. The school calculates ticket and fare level itself, and the ticket depends on the
@@ -40,12 +39,6 @@ class OrderCreation {
 
     #[ApiProperty(identifier: true)]
     public string $studentExternalId;
-
-    /**
-     * The first year of the school year, so 2026 stands for 2026/27.
-     */
-    #[Assert\Range(min: 2000, max: 2099)]
-    public int $schoolYear;
 
     /**
      * Takes the account from an order of the student or of a sibling. The school cannot send the IBAN of an order again, as
