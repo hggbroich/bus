@@ -2,6 +2,7 @@
 
 namespace App\Tests\Functional\Api;
 
+use App\Api\Checksum;
 use App\Settings\OrderSettings;
 use DateTime;
 use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
@@ -43,7 +44,8 @@ class GetOrderSettingsActionTest extends ApiTestCase {
                 'address' => 'Schulstraße 1',
                 'plz' => 52146,
                 'city' => 'Würselen'
-            ]
+            ],
+            'checksum' => self::getContainer()->get(Checksum::class)->forOrderSettings($orderSettings)
         ], $this->requestApi('/api/order-settings'));
     }
 }

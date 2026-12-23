@@ -51,6 +51,12 @@ class ApiAccessToken {
     #[ORM\Column(type: 'boolean', options: [ 'default' => false ])]
     private bool $canCreateAndDelete = false;
 
+    /**
+     * The settings apply to all parents at once, for example the window for orders.
+     */
+    #[ORM\Column(type: 'boolean', options: [ 'default' => false ])]
+    private bool $canChangeSettings = false;
+
     public function __construct() {
         $this->uuid = Uuid::uuid4()->toString();
     }
@@ -102,6 +108,15 @@ class ApiAccessToken {
 
     public function setCanCreateAndDelete(bool $canCreateAndDelete): ApiAccessToken {
         $this->canCreateAndDelete = $canCreateAndDelete;
+        return $this;
+    }
+
+    public function canChangeSettings(): bool {
+        return $this->canChangeSettings;
+    }
+
+    public function setCanChangeSettings(bool $canChangeSettings): ApiAccessToken {
+        $this->canChangeSettings = $canChangeSettings;
         return $this;
     }
 }

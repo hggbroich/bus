@@ -2,9 +2,13 @@
 
 namespace App\Tests\Functional\Api;
 
+use App\Entity\ApiAccessToken;
+use App\Entity\User;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class GetFunctionsActionTest extends CreateApiTestCase {
+
+    private const string SETTINGS_TOKEN = 'settings-token-for-tests';
 
     private const array Requests = [
         'changeOrders' => [ 'PATCH', '/api/orders/0' ],
@@ -15,8 +19,23 @@ class GetFunctionsActionTest extends CreateApiTestCase {
         'createOrders' => [ 'POST', '/api/orders' ],
         'deleteOrders' => [ 'DELETE', '/api/orders/0' ],
         'startContinuation' => [ 'POST', '/api/continuations' ],
-        'startOrderCheck' => [ 'POST', '/api/order-checks' ]
+        'startOrderCheck' => [ 'POST', '/api/order-checks' ],
+        'changeOrderSettings' => [ 'PATCH', '/api/order-settings' ]
     ];
+
+    protected function setUp(): void {
+        parent::setUp();
+
+        $this->em()->persist(
+            new ApiAccessToken()
+                ->setUser($this->em()->getRepository(User::class)->findOneBy([ 'username' => 'api@example.com' ]))
+                ->setAccessToken(self::SETTINGS_TOKEN)
+                ->setDescription('Token für Einstellungen')
+                ->setCanWrite(true)
+                ->setCanChangeSettings(true)
+        );
+        $this->em()->flush();
+    }
 
     /**
      * The software of the school looks for these names, so they must not change.
@@ -26,7 +45,7 @@ class GetFunctionsActionTest extends CreateApiTestCase {
             'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
             'changeStudents', 'clearStudentEmail', 'createStudents', 'deleteStudents', 'createFareLevels', 'createOrders',
             'deleteOrders', 'changeSchoolYearOfOrders', 'excludeFromContinuation', 'readContinuation', 'startContinuation',
-            'startOrderCheck'
+            'startOrderCheck', 'changeOrderSettings'
         ], array_keys($this->requestApi('/api/functions')));
     }
 
@@ -47,6 +66,11 @@ class GetFunctionsActionTest extends CreateApiTestCase {
             'changeStudents', 'clearStudentEmail', 'createStudents', 'deleteStudents', 'createFareLevels', 'createOrders',
             'deleteOrders', 'changeSchoolYearOfOrders', 'excludeFromContinuation', 'readContinuation', 'startContinuation',
             'startOrderCheck'
+        ] ];
+        yield 'to change settings' => [ self::SETTINGS_TOKEN, [
+            'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
+            'changeStudents', 'clearStudentEmail', 'excludeFromContinuation', 'readContinuation', 'startOrderCheck',
+            'changeOrderSettings'
         ] ];
     }
 

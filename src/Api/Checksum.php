@@ -5,6 +5,7 @@ namespace App\Api;
 use App\Entity\Order;
 use App\Entity\Student;
 use App\Entity\StudentSibling;
+use App\Settings\OrderSettings;
 use DateTime;
 
 /**
@@ -88,6 +89,22 @@ readonly class Checksum {
             'confirmedDistanceToPublicSchool' => $student->getConfirmedDistanceToPublicSchool(),
             'distanceToSchool' => $student->getDistanceToSchool(),
             'confirmedDistanceToSchool' => $student->getConfirmedDistanceToSchool()
+        ]);
+    }
+
+    /**
+     * Covers what the API can change. Other settings do not matter to whoever sends the checksum.
+     */
+    public function forOrderSettings(OrderSettings $settings): string {
+        return $this->hash([
+            'schoolYear' => $settings->schoolYear,
+            'windowStart' => $this->date($settings->windowStart),
+            'windowEnd' => $this->date($settings->windowEnd),
+            'checkWindowStart' => $this->date($settings->checkWindowStart),
+            'checkWindowEnd' => $this->date($settings->checkWindowEnd),
+            'effectiveDate' => $this->date($settings->effectiveDate),
+            'minimumDistanceSekI' => $settings->minimumDistanceSekI,
+            'minimumDistanceSekII' => $settings->minimumDistanceSekII
         ]);
     }
 

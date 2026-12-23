@@ -2,8 +2,8 @@
 
 namespace App\Controller\Api;
 
+use App\Api\OrderSettingsView;
 use App\Settings\OrderSettings;
-use ReflectionClass;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
@@ -15,22 +15,7 @@ class GetOrderSettingsAction extends AbstractController {
      * named, as the portal keeps one set of settings only.
      */
     #[Route('/api/order-settings', methods: [ 'GET' ])]
-    public function __invoke(OrderSettings $settings): JsonResponse {
-        return $this->json([
-            'schoolYear' => $settings->schoolYear,
-            'windowStart' => $settings->windowStart,
-            'windowEnd' => $settings->windowEnd,
-            'checkWindowStart' => $settings->checkWindowStart,
-            'checkWindowEnd' => $settings->checkWindowEnd,
-            'effectiveDate' => $settings->effectiveDate,
-            'legalAge' => $settings->legalAge,
-            'minimumDistanceSekI' => $settings->minimumDistanceSekI,
-            'minimumDistanceSekII' => $settings->minimumDistanceSekII,
-            'sekIIGrades' => array_values($settings->sekIIGrades),
-            'requiredStatusForOrder' => array_values($settings->requiredStatusForOrder),
-            'followUpStrategy' => new ReflectionClass($settings->followUpStrategy)->getShortName(),
-            'assignmentStrategy' => new ReflectionClass($settings->assignmentStrategy)->getShortName(),
-            'school' => $settings->school
-        ]);
+    public function __invoke(OrderSettings $settings, OrderSettingsView $view): JsonResponse {
+        return $this->json($view->create($settings));
     }
 }
