@@ -25,7 +25,7 @@ class GetSingleRecordTest extends ApiTestCase {
     }
 
     public function testUnknownRecordsAreNotFound(): void {
-        foreach([ '/api/orders/999999', '/api/students/by-external-id/99999' ] as $uri) {
+        foreach([ '/api/orders/999999', '/api/orders/999999/check', '/api/students/by-external-id/99999' ] as $uri) {
             $this->client->request('GET', $uri, server: [ 'HTTP_AUTHORIZATION' => sprintf('Bearer %s', self::API_TOKEN) ]);
             self::assertResponseStatusCodeSame(404);
         }
@@ -34,7 +34,7 @@ class GetSingleRecordTest extends ApiTestCase {
     public function testRecordsNeedToken(): void {
         $id = $this->createOrder()->getId();
 
-        foreach([ sprintf('/api/orders/%d', $id), '/api/students/by-external-id/90001' ] as $uri) {
+        foreach([ sprintf('/api/orders/%d', $id), sprintf('/api/orders/%d/check', $id), '/api/students/by-external-id/90001', '/api/order-settings' ] as $uri) {
             $this->client->request('GET', $uri);
             self::assertResponseStatusCodeSame(401);
         }
