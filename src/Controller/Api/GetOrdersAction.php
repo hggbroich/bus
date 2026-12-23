@@ -12,7 +12,7 @@ use Symfony\Component\Routing\Attribute\Route;
 
 class GetOrdersAction extends AbstractController {
 
-    #[Route('/api/orders')]
+    #[Route('/api/orders', methods: [ 'GET' ])]
     public function __invoke(
         OrderRepositoryInterface $orderRepository,
         #[MapQueryString(validationFailedStatusCode: Response::HTTP_BAD_REQUEST)] OrderFilterRequest $filter

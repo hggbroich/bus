@@ -2,6 +2,7 @@
 
 namespace App\Api;
 
+use App\ApiResource\OrderCreation;
 use App\ApiResource\OrderUpdate;
 use App\Entity\FareLevel;
 use App\Entity\Gender;
@@ -77,7 +78,7 @@ readonly class OrderChanger {
 
     }
 
-    public function apply(OrderUpdate $update, Order $order): ConstraintViolationListInterface {
+    public function apply(OrderUpdate|OrderCreation $update, Order $order): ConstraintViolationListInterface {
         $violations = new ConstraintViolationList();
         $changed = [ ];
         $depositorPlz = $order->getDepositorPlz();
