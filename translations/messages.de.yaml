@@ -285,6 +285,11 @@ orders:
             message: 'Die nächste öffentliche Schule in der Bestellung ist kein öffentliches Gymnasium. Das Sekretariat muss sie in der Bestellung ändern. Eine Änderung im Profil genügt nicht.'
 
     continuation:
+        states:
+            done: neue Bestellung wurde gelöscht
+            excluded: ausgenommen
+            impossible: nicht möglich
+            possible: möglich
         reasons:
             account_missing: Das Konto, mit dem die Bestellung aufgegeben wurde, gibt es nicht mehr.
             not_assigned: Das Kind ist dem Konto, mit dem die Bestellung aufgegeben wurde, nicht mehr zugeordnet.
