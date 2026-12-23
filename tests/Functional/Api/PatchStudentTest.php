@@ -226,6 +226,20 @@ class PatchStudentTest extends WriteApiTestCase {
         $this->assertSame([ ReferenceResolver::AMBIGUOUS_SCHOOL_NUMBER_ERROR ], array_column($this->responseJson()['violations'], 'code'));
     }
 
+    /**
+     * New students often have no address yet, so several of them have none at the same time.
+     */
+    public function testEmailCanBeCleared(): void {
+        $this->patchStudent('90001', [ 'checksum' => $this->readStudentChecksum('90001'), 'email' => null ]);
+        self::assertResponseStatusCodeSame(200);
+
+        $this->patchStudent('90002', [ 'checksum' => $this->readStudentChecksum('90002'), 'email' => '' ]);
+        self::assertResponseStatusCodeSame(200);
+
+        $this->assertNull($this->fetchStudentRow('90001')['email']);
+        $this->assertNull($this->fetchStudentRow('90002')['email']);
+    }
+
     public function testEmailOfOtherStudentIsRejected(): void {
         $this->patchStudent('90001', [ 'checksum' => $this->readStudentChecksum('90001'), 'email' => 'Lena@Example.com' ]);
 
@@ -244,7 +258,6 @@ class PatchStudentTest extends WriteApiTestCase {
             'empty first name' => [ 'firstname', '' ],
             'too long last name' => [ 'lastname', str_repeat('a', 256) ],
             'invalid email' => [ 'email', 'erik' ],
-            'email as null' => [ 'email', null ],
             'too long grade' => [ 'grade', str_repeat('a', 256) ],
             'date not as sent' => [ 'birthday', '2012-02-30' ],
             'date with time' => [ 'entranceDate', '2022-08-01T00:00:00+02:00' ],

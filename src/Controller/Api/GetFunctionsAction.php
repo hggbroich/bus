@@ -24,7 +24,8 @@ class GetFunctionsAction extends AbstractController {
         'readOrderSettings' => 'ROLE_USER',
         'readOrderCheck' => 'ROLE_USER',
         'changeOrders' => ApiWriteVoter::WRITE,
-        'changeStudents' => ApiWriteVoter::WRITE
+        'changeStudents' => ApiWriteVoter::WRITE,
+        'clearStudentEmail' => ApiWriteVoter::WRITE
     ];
 
     #[Route('/api/functions', methods: [ 'GET' ])]

@@ -17,7 +17,7 @@ class GetFunctionsActionTest extends WriteApiTestCase {
     public function testFunctionsAreNamed(): void {
         $this->assertSame([
             'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
-            'changeStudents'
+            'changeStudents', 'clearStudentEmail'
         ], array_keys($this->requestApi('/api/functions')));
     }
 
@@ -30,7 +30,7 @@ class GetFunctionsActionTest extends WriteApiTestCase {
         ] ];
         yield 'to write' => [ self::WRITE_TOKEN, [
             'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
-            'changeStudents'
+            'changeStudents', 'clearStudentEmail'
         ] ];
     }
 

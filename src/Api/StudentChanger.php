@@ -26,9 +26,9 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
  */
 readonly class StudentChanger {
 
-    private const array TextFields = [ 'status', 'firstname', 'lastname', 'email', 'street', 'city' ];
+    private const array TextFields = [ 'status', 'firstname', 'lastname', 'street', 'city' ];
 
-    private const array OptionalTextFields = [ 'grade', 'busCompanyCustomerId' ];
+    private const array OptionalTextFields = [ 'email', 'grade', 'busCompanyCustomerId' ];
 
     private const array DateFields = [ 'birthday', 'entranceDate', 'leaveDate' ];
 
@@ -188,6 +188,10 @@ readonly class StudentChanger {
      * database compares the address, so it also finds one that differs only in case.
      */
     private function isEmailFree(Student $student): bool {
+        if($student->getEmail() === null) {
+            return true;
+        }
+
         $other = $this->studentRepository->findOneByEmail($student->getEmail());
 
         return $other === null || $other === $student;

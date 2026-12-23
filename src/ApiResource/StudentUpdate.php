@@ -49,7 +49,7 @@ class StudentUpdate {
 
     public string $lastname;
 
-    public string $email;
+    public string|null $email;
 
     public string|null $grade;
 
