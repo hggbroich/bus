@@ -53,7 +53,7 @@
             <div class="row row-cols-xl-6 row-cols-lg-3 row-cols-md-2 row-cols-1">
                 <div class="col">
                     <dt class="text-uppercase text-muted">{{ 'orders.show.travel.customer_id'|trans }}</dt>
-                    {# The bus company assigns the ID after the first order, so only the profile may have it. #}
+                    {# Orders of earlier school years do not get an ID assigned later, so only the profile may have it. #}
                     {% set busCompanyCustomerId = data.busCompanyCustomerId ?? student.busCompanyCustomerId %}
                     {% if busCompanyCustomerId is not null %}
                         <dd>{{ busCompanyCustomerId }}</dd>

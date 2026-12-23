@@ -51,6 +51,8 @@ class StudentCrudController extends AbstractCrudController
 
     private const string OnlyNewOrdersHelp = 'Gilt für neue Bestellungen. Vorhandene Bestellungen bitte dort ändern.';
 
+    private const string MissingInOrdersHelp = 'Eine Änderung gilt für neue Bestellungen. Fehlt die Angabe in Bestellungen des laufenden oder eines späteren Schuljahrs, ergänzt das Portal sie beim Speichern der Änderung auch dort. Andere Werte bitte in der Bestellung ändern.';
+
     public function __construct(private readonly AdminUrlGenerator $urlGenerator) {
 
     }
@@ -204,10 +206,10 @@ class StudentCrudController extends AbstractCrudController
             FormField::addColumn(6),
             TextField::new('busCompanyCustomerId')
                 ->setLabel('Kundennummer Busunternehmen')
-                ->setHelp(self::OnlyNewOrdersHelp),
+                ->setHelp(self::MissingInOrdersHelp),
             FormField::addColumn(6),
             AssociationField::new('paymentInterval', 'Zahlungsintervall')
-                ->setHelp(self::OnlyNewOrdersHelp),
+                ->setHelp(self::MissingInOrdersHelp),
             FormField::addColumn(6),
             BooleanField::new('sgb12')
                 ->setLabel('SGB12')

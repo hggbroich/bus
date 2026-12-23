@@ -38,7 +38,6 @@ class StudentDifferenceTest extends FunctionalTestCase {
         yield 'house number' => [ fn(Student $student) => $student->setHouseNumber('5'), [ 'Hausnummer', '4', '5' ] ];
         yield 'postal code' => [ fn(Student $student) => $student->setPlz(52477), [ 'PLZ', '52146', '52477' ] ];
         yield 'city' => [ fn(Student $student) => $student->setCity('Alsdorf'), [ 'Ort', 'Würselen', 'Alsdorf' ] ];
-        yield 'customer ID' => [ fn(Student $student) => $student->setBusCompanyCustomerId('K-4711'), [ 'Kundennummer Busunternehmen', 'fehlt', 'K-4711' ] ];
         yield 'distance to school' => [ fn(Student $student) => $student->setConfirmedDistanceToSchool(3.25), [ 'Distanz zur Schule (geprüft)', '5,1 km', '3,25 km' ] ];
         yield 'distance to public school' => [ fn(Student $student) => $student->setConfirmedDistanceToPublicSchool(1.5), [ 'Distanz zur öffentlichen Schule (geprüft)', '6,2 km', '1,5 km' ] ];
     }
@@ -50,6 +49,17 @@ class StudentDifferenceTest extends FunctionalTestCase {
         $this->em()->flush();
 
         $this->assertDifferences([ $expected ], $id);
+    }
+
+    /**
+     * The bus company may assign a new customer ID.
+     */
+    public function testChangedCustomerIdIsShown(): void {
+        $id = $this->createOrder('90001', null)->setBusCompanyCustomerId('K-1')->getId();
+        $this->findStudent('90001')->setBusCompanyCustomerId('K-4711');
+        $this->em()->flush();
+
+        $this->assertDifferences([ [ 'Kundennummer Busunternehmen', 'K-1', 'K-4711' ] ], $id);
     }
 
     public function testChangedReferencesAreShown(): void {

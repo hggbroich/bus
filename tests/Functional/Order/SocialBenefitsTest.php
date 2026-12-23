@@ -61,7 +61,7 @@ class SocialBenefitsTest extends FunctionalTestCase {
         $before = $this->fetchOrderRow($id);
         self::mockTime('2026-12-22 12:00');
 
-        $this->saveStudent([ 'Student[busCompanyCustomerId]' => 'K-4711' ]);
+        $this->saveStudent([ 'Student[distanceToSchool]' => '3,4' ]);
 
         $this->assertSame($before, $this->fetchOrderRow($id));
     }

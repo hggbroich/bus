@@ -484,7 +484,8 @@ class OrderPagesTest extends FunctionalTestCase {
      * holds for stop and public school, which the school may have corrected in the order itself.
      */
     public function testEditingOrderKeepsDataOfChild(): void {
-        $id = $this->createOrder()->getId();
+        $id = $this->createOrder()->setBusCompanyCustomerId('K-1')->getId();
+        $this->em()->flush();
         $before = $this->fetchOrderRow($id);
         $stop = new Stop()->setExternalId('S2')->setName('Alsdorf Markt')->setLatitude(50.87)->setLongitude(6.17);
         $this->em()->persist($stop);
@@ -532,12 +533,13 @@ class OrderPagesTest extends FunctionalTestCase {
     }
 
     /**
-     * The bus company assigns the customer ID after the first order, so parents see the one of the profile. A distance
+     * Only the profile may have a customer ID assigned later, so parents see that one. A distance
      * nobody has confirmed is not zero.
      */
     public function testOrderShowsWhatIsMissingInIt(): void {
-        $order = $this->createOrder()->setConfirmedDistanceToPublicSchool(0);
         $this->findStudent('90001')->setBusCompanyCustomerId('K-4711');
+        $this->em()->flush();
+        $order = $this->createOrder()->setConfirmedDistanceToPublicSchool(0);
         $this->em()->flush();
 
         $this->login('eltern@example.com');
