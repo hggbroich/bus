@@ -284,6 +284,14 @@ orders:
         public_school_no_gymnasium:
             message: 'Die nächste öffentliche Schule in der Bestellung ist kein öffentliches Gymnasium. Das Sekretariat muss sie in der Bestellung ändern. Eine Änderung im Profil genügt nicht.'
 
+    continuation:
+        reasons:
+            account_missing: Das Konto, mit dem die Bestellung aufgegeben wurde, gibt es nicht mehr.
+            not_assigned: Das Kind ist dem Konto, mit dem die Bestellung aufgegeben wurde, nicht mehr zugeordnet.
+            grade_excluded: 'Die Klasse %grade% wird nicht fortgeschrieben.'
+            public_school_no_gymnasium: Die nächste öffentliche Schule ist kein öffentliches Gymnasium.
+            no_fare_level: 'Für den Ort %city% gibt es keine Preisstufe.'
+
     requirements:
         checks:
             error: Voraussetzungsprüfung

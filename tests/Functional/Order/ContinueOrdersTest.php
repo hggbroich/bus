@@ -756,6 +756,34 @@ class ContinueOrdersTest extends FunctionalTestCase {
         $this->assertSame($id, $this->findNewOrder('Erik')->getId());
     }
 
+    /**
+     * Without a fare level for the city there is no price, so the school first has to create one.
+     */
+    public function testOrderNeedsFareLevelForCity(): void {
+        $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
+        $this->em()->getConnection()->executeStatement('UPDATE student SET city = ? WHERE external_id = ?', [ 'Aachen', '90001' ]);
+        $this->em()->clear();
+
+        $this->continueOrder($id);
+
+        $this->assertSame($id, $this->findNewOrder('Erik')->getId());
+    }
+
+    /**
+     * The sibling gets no ticket, so it must not count for the ticket of the other child either.
+     */
+    public function testSiblingWithoutFareLevelIsRemoved(): void {
+        $erik = $this->createOrder('90001', '90002', '-1 year', 2025)->getId();
+        $this->createOrder('90002', '90001', '-1 year', 2025);
+        $this->em()->getConnection()->executeStatement('UPDATE student SET city = ? WHERE external_id = ?', [ 'Aachen', '90002' ]);
+        $this->em()->clear();
+
+        $this->continueOrder($erik);
+
+        $this->assertNotSame($erik, $this->findNewOrder('Erik')->getId());
+        $this->assertCount(0, $this->findNewOrder('Erik')->getSiblings());
+    }
+
     private function createOrderOfSchoolOffice(string $externalId, string|null $siblingExternalId): int {
         $id = $this->createOrder($externalId, $siblingExternalId, '-1 year', 2025)->getId();
         $this->em()->getConnection()->executeStatement('UPDATE `order` SET created_by = ? WHERE id = ?', [ 'admin@example.com', $id ]);
