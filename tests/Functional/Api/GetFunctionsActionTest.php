@@ -23,7 +23,7 @@ class GetFunctionsActionTest extends CreateApiTestCase {
         $this->assertSame([
             'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
             'changeStudents', 'clearStudentEmail', 'createStudents', 'deleteStudents', 'createFareLevels', 'createOrders',
-            'deleteOrders', 'changeSchoolYearOfOrders'
+            'deleteOrders', 'changeSchoolYearOfOrders', 'excludeFromContinuation'
         ], array_keys($this->requestApi('/api/functions')));
     }
 
@@ -36,12 +36,12 @@ class GetFunctionsActionTest extends CreateApiTestCase {
         ] ];
         yield 'to write' => [ self::WRITE_TOKEN, [
             'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
-            'changeStudents', 'clearStudentEmail'
+            'changeStudents', 'clearStudentEmail', 'excludeFromContinuation'
         ] ];
         yield 'to create and delete' => [ self::CREATE_TOKEN, [
             'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
             'changeStudents', 'clearStudentEmail', 'createStudents', 'deleteStudents', 'createFareLevels', 'createOrders',
-            'deleteOrders', 'changeSchoolYearOfOrders'
+            'deleteOrders', 'changeSchoolYearOfOrders', 'excludeFromContinuation'
         ] ];
     }
 

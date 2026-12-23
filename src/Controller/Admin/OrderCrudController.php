@@ -234,6 +234,12 @@ class OrderCrudController extends AbstractCrudController
                 ->formatValue(fn(int|null $schoolYear): string|null => $schoolYear === null ? null : $this->schoolYearFormatter->format($schoolYear)),
 
             FormField::addColumn(6),
+            BooleanField::new('excludedFromContinuation', 'Nicht fortschreiben')
+                ->setHelp('Für das folgende Schuljahr entsteht aus dieser Bestellung keine neue.')
+                ->renderAsSwitch(false)
+                ->hideOnIndex(),
+
+            FormField::addColumn(6),
             TextField::new('firstname', 'Vorname'),
 
             FormField::addColumn(6),

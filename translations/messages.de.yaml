@@ -288,6 +288,7 @@ orders:
         reasons:
             account_missing: Das Konto, mit dem die Bestellung aufgegeben wurde, gibt es nicht mehr.
             not_assigned: Das Kind ist dem Konto, mit dem die Bestellung aufgegeben wurde, nicht mehr zugeordnet.
+            order_excluded: Das Sekretariat hat diese Bestellung von der Fortschreibung ausgenommen.
             grade_excluded: 'Die Klasse %grade% wird nicht fortgeschrieben.'
             public_school_no_gymnasium: Die nächste öffentliche Schule ist kein öffentliches Gymnasium.
             no_fare_level: 'Für den Ort %city% gibt es keine Preisstufe.'

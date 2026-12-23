@@ -16,6 +16,8 @@ trait OrderFields {
     #[Assert\Range(min: 2000, max: 2099)]
     public int $schoolYear;
 
+    public bool $excludedFromContinuation;
+
     public string $firstname;
 
     public string $lastname;

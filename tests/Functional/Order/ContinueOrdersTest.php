@@ -757,6 +757,23 @@ class ContinueOrdersTest extends FunctionalTestCase {
     }
 
     /**
+     * The sibling gets no ticket, so it must not count for the ticket of the other child either.
+     */
+    public function testExcludedOrderIsNotContinued(): void {
+        $erik = $this->createOrder('90001', '90002', '-1 year', 2025)->getId();
+        $lena = $this->createOrder('90002', '90001', '-1 year', 2025)->getId();
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET excluded_from_continuation = 1 WHERE id = ?', [ $lena ]);
+        $this->em()->clear();
+
+        $this->continueOrder($erik);
+        $this->continueOrder($lena);
+
+        $this->assertSame($lena, $this->findNewOrder('Lena')->getId());
+        $this->assertCount(0, $this->findNewOrder('Erik')->getSiblings());
+        $this->assertFalse($this->findNewOrder('Erik')->isExcludedFromContinuation());
+    }
+
+    /**
      * Without a fare level for the city there is no price, so the school first has to create one.
      */
     public function testOrderNeedsFareLevelForCity(): void {

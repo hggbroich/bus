@@ -155,16 +155,17 @@ readonly class ContinueOrderMessageHandler {
     }
 
     /**
-     * The continuation places no order for an ignored grade or without a fare level, nor from an order it is done with, as
-     * the parents deleted the one placed before. The previous order of a sibling may belong to another account, such as
-     * the school office.
+     * The continuation places no order for an ignored grade or without a fare level, nor from an order the school
+     * excluded, nor from an order it is done with, as the parents deleted the one placed before. The previous order of a
+     * sibling may belong to another account, such as the school office.
      */
     private function canGetOrder(User $user, Student $student, ContinueOrderMessage $message): bool {
         $oldOrder = $this->orderRepository->findForStudentInSchoolYear($student, $message->schoolYear - 1);
 
         if($this->checker->isGradeExcluded($student, $message->ignoreGrades)
             || !$this->checker->hasFareLevel($student)
-            || $oldOrder?->getContinuedAt() !== null) {
+            || $oldOrder?->getContinuedAt() !== null
+            || $oldOrder?->isExcludedFromContinuation() === true) {
             return false;
         }
 

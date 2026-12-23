@@ -31,7 +31,8 @@ class GetFunctionsAction extends AbstractController {
         'createFareLevels' => ApiWriteVoter::CREATE_AND_DELETE,
         'createOrders' => ApiWriteVoter::CREATE_AND_DELETE,
         'deleteOrders' => ApiWriteVoter::CREATE_AND_DELETE,
-        'changeSchoolYearOfOrders' => ApiWriteVoter::CREATE_AND_DELETE
+        'changeSchoolYearOfOrders' => ApiWriteVoter::CREATE_AND_DELETE,
+        'excludeFromContinuation' => ApiWriteVoter::WRITE
     ];
 
     #[Route('/api/functions', methods: [ 'GET' ])]

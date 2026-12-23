@@ -41,6 +41,10 @@ readonly class ContinuationChecker {
             return new ContinuationResult(ContinuationState::Done);
         }
 
+        if($previousOrder->isExcludedFromContinuation()) {
+            return new ContinuationResult(ContinuationState::Excluded, [ new Violation('orders.continuation.reasons.order_excluded') ]);
+        }
+
         if($this->isGradeExcluded($previousOrder->getStudent(), $excludeGrades)) {
             return new ContinuationResult(ContinuationState::Excluded, [
                 new Violation('orders.continuation.reasons.grade_excluded', [ '%grade%' => $previousOrder->getStudent()->getGrade() ])
