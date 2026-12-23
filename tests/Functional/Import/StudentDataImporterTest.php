@@ -34,6 +34,13 @@ class StudentDataImporterTest extends FunctionalTestCase {
         $this->assertSame([ $school->getId(), 3.5 ], [ $row['public_school_id'], $row['confirmed_distance_to_public_school'] ]);
     }
 
+    public function testDistancesMayHaveDecimalComma(): void {
+        $this->import("Interne ID-Nummer;Öffentliche Schule;Distanz öffentliche Schule;Distanz Schule\n90001;;2,3;3,4\n");
+
+        $row = $this->fetchStudentRow('90001');
+        $this->assertSame([ 2.3, 2.3, 3.4, 3.4 ], [ $row['distance_to_public_school'], $row['confirmed_distance_to_public_school'], $row['distance_to_school'], $row['confirmed_distance_to_school'] ]);
+    }
+
     private function createSchool(): School {
         $school = new School()->setSchoolNumber(990005)->setName('Gymnasium Alsdorf')->setAddress('Schulweg 5')->setCity('Alsdorf');
         $this->em()->persist($school);

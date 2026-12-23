@@ -16,7 +16,12 @@ trait CsvHelperTrait {
         return empty($input) ? null : $input;
     }
 
+    /**
+     * A German Excel writes a comma, and a skipped value would leave the old one in place without a message.
+     */
     public function getFloatOrNull(?string $input): ?float {
+        $input = str_replace(',', '.', $input ?? '');
+
         if($input === '0' || $input === '0.0') {
             return 0.0;
         }
