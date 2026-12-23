@@ -9,7 +9,7 @@ use Symfony\Component\Routing\Attribute\Route;
 
 class GetStudentsAction extends AbstractController {
 
-    #[Route('/api/students')]
+    #[Route('/api/students', methods: [ 'GET' ])]
     public function __invoke(
         StudentRepositoryInterface $studentRepository
     ): JsonResponse {

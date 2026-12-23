@@ -4,7 +4,9 @@ namespace App\Api;
 
 use DateTime;
 use ReflectionProperty;
+use Symfony\Component\Validator\Constraints\Collection;
 use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
  * Reads values as the API sends them and reports faults alike for every field.
@@ -30,6 +32,23 @@ final class ApiValues {
      */
     public static function isSent(object $update, string $field): bool {
         return new ReflectionProperty($update, $field)->isInitialized($update);
+    }
+
+    /**
+     * A new record needs these fields, whereas a change may leave out any field.
+     *
+     * @param string[] $fields
+     */
+    public static function missingFields(object $creation, array $fields): ConstraintViolationList {
+        $violations = new ConstraintViolationList();
+
+        foreach($fields as $field) {
+            if(!self::isSent($creation, $field)) {
+                $violations->add(self::violation('Dieses Feld fehlt.', $field, Collection::MISSING_FIELD_ERROR));
+            }
+        }
+
+        return $violations;
     }
 
     /**

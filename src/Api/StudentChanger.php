@@ -2,6 +2,7 @@
 
 namespace App\Api;
 
+use App\ApiResource\StudentCreation;
 use App\ApiResource\StudentUpdate;
 use App\Entity\Gender;
 use App\Entity\PaymentInterval;
@@ -53,7 +54,7 @@ readonly class StudentChanger {
 
     }
 
-    public function apply(StudentUpdate $update, Student $student): ConstraintViolationListInterface {
+    public function apply(StudentUpdate|StudentCreation $update, Student $student): ConstraintViolationListInterface {
         $violations = new ConstraintViolationList();
         $changed = [ ];
         $city = $student->getCity();
