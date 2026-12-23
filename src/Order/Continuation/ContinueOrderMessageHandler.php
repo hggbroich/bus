@@ -96,6 +96,7 @@ readonly class ContinueOrderMessageHandler {
         $this->orderFiller->copyProfileToOrder($newOrder, $oldOrder->getStudent());
         $this->addSiblingsListingStudent($newOrder, $isPlacedByParents ? $user : null);
         $this->orderFiller->applyFromOtherOrder($newOrder, $oldOrder);
+        $this->orderFiller->completeCustomerData($newOrder, $oldOrder);
 
         if(!$isPlacedByParents) {
             $this->orderFiller->completeFromOtherOrder($newOrder, $oldOrder);

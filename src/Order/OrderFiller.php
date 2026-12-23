@@ -34,13 +34,19 @@ readonly class OrderFiller {
     }
 
     /**
+     * The bus company assigns customer ID and payment interval, so parents cannot complete them. The school may have
+     * entered them in the order only.
+     */
+    public function completeCustomerData(Order $order, Order $recent): void {
+        $order->setPaymentInterval($order->getPaymentInterval() ?? $recent->getPaymentInterval());
+        $order->setBusCompanyCustomerId($order->getBusCompanyCustomerId() ?: $recent->getBusCompanyCustomerId());
+    }
+
+    /**
      * The school office may have entered data in the order only, as nobody completes the profile of the student. Stop,
      * public school and distances belong to the address, so those of a former address would be wrong.
      */
     public function completeFromOtherOrder(Order $order, Order $recent): void {
-        $order->setPaymentInterval($order->getPaymentInterval() ?? $recent->getPaymentInterval());
-        $order->setBusCompanyCustomerId($order->getBusCompanyCustomerId() ?? $recent->getBusCompanyCustomerId());
-
         if(!$recent->hasAddressOf($recent->getStudent())) {
             return;
         }

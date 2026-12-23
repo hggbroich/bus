@@ -538,7 +538,31 @@ class ContinueOrdersTest extends FunctionalTestCase {
     }
 
     /**
-     * Parents keep the profile up to date themselves, so nothing comes from their previous order.
+     * The school may have entered customer ID and payment interval in the order only, and parents cannot enter them.
+     */
+    public function testCustomerDataOfPreviousOrderOfParentsIsKept(): void {
+        $id = $this->createOrder('90001', null, '-1 year', 2025)->setBusCompanyCustomerId('K-4711')->getId();
+        $this->findStudent('90001')->setBusCompanyCustomerId('')->setPaymentInterval(null);
+        $this->em()->flush();
+
+        $this->continueOrder($id);
+
+        $order = $this->findNewOrder('Erik');
+        $this->assertSame([ 2026, 'K-4711', 'monatlich' ], [ $order->getSchoolYear(), $order->getBusCompanyCustomerId(), $order->getPaymentInterval()?->name ]);
+    }
+
+    public function testCustomerDataOfStudentTakesPrecedence(): void {
+        $id = $this->createOrder('90001', null, '-1 year', 2025)->setBusCompanyCustomerId('K-1')->getId();
+        $this->findStudent('90001')->setBusCompanyCustomerId('K-4711');
+        $this->em()->flush();
+
+        $this->continueOrder($id);
+
+        $this->assertSame([ 2026, 'K-4711' ], [ $this->findNewOrder('Erik')->getSchoolYear(), $this->findNewOrder('Erik')->getBusCompanyCustomerId() ]);
+    }
+
+    /**
+     * Parents keep the route in the profile up to date themselves, so it does not come from their previous order.
      */
     public function testOrderOfParentsIsNotCompletedFromPreviousOrder(): void {
         $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
