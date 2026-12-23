@@ -8,6 +8,8 @@ interface StudentRepositoryInterface extends TransactionalRepositoryInterface {
 
     public function findOneByUuid(string $uuid): ?Student;
 
+    public function findOneByExternalId(string $externalId): ?Student;
+
     /**
      * @return Student[]
      */

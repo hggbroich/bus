@@ -15,6 +15,11 @@ class StudentRepository extends AbstractTransactionalRepository implements Stude
     }
 
     #[Override]
+    public function findOneByExternalId(string $externalId): ?Student {
+        return $this->em->getRepository(Student::class)->findOneBy(['externalId' => $externalId]);
+    }
+
+    #[Override]
     public function findAll(): array {
         return $this->em->getRepository(Student::class)->findAll();
     }
