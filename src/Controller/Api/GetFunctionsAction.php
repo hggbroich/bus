@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Controller\Api;
+
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\Routing\Attribute\Route;
+
+/**
+ * The software of the school is updated independently of the portal. It asks here what it can offer, instead of finding
+ * out by requests that fail. A function missing here is unknown to the portal, one set to false is not allowed for the
+ * token.
+ */
+class GetFunctionsAction extends AbstractController {
+
+    /**
+     * Each function with the right it needs. The names must stay, as the software of the school looks for them.
+     */
+    private const array Functions = [
+        'readSchoolYear' => 'ROLE_USER',
+        'readSingleRecords' => 'ROLE_USER',
+        'readProducts' => 'ROLE_USER',
+        'readOrderSettings' => 'ROLE_USER',
+        'readOrderCheck' => 'ROLE_USER'
+    ];
+
+    #[Route('/api/functions', methods: [ 'GET' ])]
+    public function __invoke(): JsonResponse {
+        return $this->json(array_map(fn(string $right): bool => $this->isGranted($right), self::Functions));
+    }
+}
