@@ -1,6 +1,7 @@
 <?php
 
 use App\Tests\Fixtures\EncryptionKeys;
+use App\Tests\Fixtures\SamlKeys;
 use Symfony\Component\Dotenv\Dotenv;
 
 require dirname(__DIR__).'/vendor/autoload.php';
@@ -14,3 +15,4 @@ if ($_SERVER['APP_DEBUG']) {
 }
 
 EncryptionKeys::create();
+SamlKeys::create();
