@@ -34,6 +34,8 @@ Nun im SSO den entsprechenden Benutzern die Rechte zuweisen.
 Die Tests benötigen eine eigene Datenbank. An den Namen aus `DATABASE_URL` wird automatisch `_test` angehängt. Die Zugangsdaten
 gehören in die Datei `.env.test.local`, da `.env.local` bei Tests nicht berücksichtigt wird.
 
+Die Schlüssel für die Tests der SAML-Anmeldung werden bei jedem Testlauf in `tests/Fixtures/saml` neu erzeugt.
+
 **Wichtig:** Vor jedem Test werden alle Daten in der Testdatenbank gelöscht.
 
 ```bash
