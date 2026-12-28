@@ -3,6 +3,8 @@
 namespace App\Form;
 
 use App\Entity\Order;
+use App\Entity\Student;
+use App\Entity\StudentSibling;
 use App\FareLevel\FareLevelSetter;
 use App\Form\Type\IbanType;
 use App\Form\Type\PhoneNumberType;
@@ -54,6 +56,15 @@ class OrderType extends AbstractType {
         });
     }
 
+    /**
+     * @return Student[]
+     */
+    private function getListedStudents(Order|null $order): array {
+        $students = $order?->getSiblings()->map(fn(StudentSibling $sibling): Student|null => $sibling->getStudentAtSchool())->toArray() ?? [ ];
+
+        return array_values(array_filter($students));
+    }
+
     public function buildForm(FormBuilderInterface $builder, array $options): void {
         $builder
             ->add('depositorFirstname', TextType::class, [
@@ -97,7 +108,8 @@ class OrderType extends AbstractType {
                 'allow_delete' => true,
                 'by_reference' => false,
                 'entry_options' => [
-                    'exclude_student' => $options['exclude_student']
+                    'exclude_student' => $options['exclude_student'],
+                    'listed_students' => $this->getListedStudents($builder->getData())
                 ]
             ])
             ->addEventListener(FormEvents::PRE_SUBMIT, function (FormEvent $event) {
@@ -149,7 +161,7 @@ class OrderType extends AbstractType {
             });
 
         $builder
-            // Fare level must be set here so validation does not fail
+            // Fare level must be set here so validation does not fail. Existing orders keep theirs, it changes with the city only (see OrderPlacedEventSubscriber)
             ->addEventListener(FormEvents::POST_SET_DATA, function (FormEvent $event) {
                 $order = $event->getData();
 
@@ -161,14 +173,8 @@ class OrderType extends AbstractType {
                     return;
                 }
 
-                $this->fareLevelSetter->setFareLevel($order);
-
-                foreach($order->getSiblings() as $sibling) {
-                    if($sibling->getStudentAtSchool() === null || $this->orderSettings->school === null) {
-                        continue;
-                    }
-
-                    $sibling->setSchool($this->orderSettings->school);
+                if($order->getId() === null) {
+                    $this->fareLevelSetter->setFareLevel($order);
                 }
             });
     }

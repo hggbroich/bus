@@ -59,6 +59,10 @@ class NrwStrategyTest extends TestCase {
         $this->assertEquals('', $resolver->resolveFollowupGrade(''));
     }
 
+    public function testLastGradeHasNoFollowupGrade(): void {
+        $this->assertNull(new NrwStrategy()->resolveFollowupGrade('Q2'));
+    }
+
     public function testInvalidGrade() {
         $resolver = new NrwStrategy();
 

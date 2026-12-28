@@ -2,7 +2,9 @@
 
 namespace App\Repository;
 
+use App\Entity\Order;
 use App\Entity\Student;
+use App\Entity\StudentSibling;
 use Override;
 
 class StudentRepository extends AbstractTransactionalRepository implements StudentRepositoryInterface {
@@ -55,5 +57,23 @@ class StudentRepository extends AbstractTransactionalRepository implements Stude
             ->from(Student::class, 's')
             ->getQuery()
             ->getSingleColumnResult();
+    }
+
+    #[Override]
+    public function findIdsInOrders(): array {
+        $students = $this->em->createQueryBuilder()
+            ->select('DISTINCT IDENTITY(o.student)')
+            ->from(Order::class, 'o')
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        $siblings = $this->em->createQueryBuilder()
+            ->select('DISTINCT IDENTITY(s.studentAtSchool)')
+            ->from(StudentSibling::class, 's')
+            ->where('s.studentAtSchool IS NOT NULL')
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return array_map(intval(...), array_values(array_unique([...$students, ...$siblings])));
     }
 }

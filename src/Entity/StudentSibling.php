@@ -133,6 +133,36 @@ class StudentSibling implements Stringable {
 
     }
 
+    /**
+     * A sibling who moves from another school to this one is still listed by name and birthday in earlier orders, so
+     * these identify the student as well.
+     */
+    public function refersTo(Student $student): bool {
+        if($this->studentAtSchool !== null) {
+            return $this->studentAtSchool->getId() === $student->getId();
+        }
+
+        return $this->hasNameAndBirthday($student->getFirstname(), $student->getLastname(), $student->getBirthday());
+    }
+
+    public function isSameChildAs(StudentSibling $other): bool {
+        if($other->studentAtSchool !== null) {
+            return $this->refersTo($other->studentAtSchool);
+        }
+
+        if($this->studentAtSchool !== null) {
+            return $other->refersTo($this->studentAtSchool);
+        }
+
+        return $this->hasNameAndBirthday($other->firstname, $other->lastname, $other->birthday);
+    }
+
+    private function hasNameAndBirthday(string|null $firstname, string|null $lastname, DateTime|null $birthday): bool {
+        return mb_strtolower(trim((string)$this->firstname)) === mb_strtolower(trim((string)$firstname))
+            && mb_strtolower(trim((string)$this->lastname)) === mb_strtolower(trim((string)$lastname))
+            && $this->birthday?->format('Y-m-d') === $birthday?->format('Y-m-d');
+    }
+
     #[Override]
     public function __toString(): string {
         return sprintf('%s, %s (%s) [%s]', $this->getLastname(), $this->getFirstname(), $this->getBirthday()?->format('d.m.Y'), $this->getSchool());

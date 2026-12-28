@@ -45,7 +45,8 @@ readonly class NrwStrategy implements StrategyInterface {
         '9' => '10',
         '10' => 'EF',
         'EF' => 'Q1',
-        'Q1' => 'Q2'
+        'Q1' => 'Q2',
+        'Q2' => null
     ];
 
     #[Override]
@@ -66,11 +67,15 @@ readonly class NrwStrategy implements StrategyInterface {
             $currentGrade = $grade;
         }
 
-        if(!isset(self::Map[$currentGrade])) {
+        if(!array_key_exists($currentGrade, self::Map)) {
             throw new InvalidArgumentException(sprintf('Ungültige Klasse: %s - kann Folgeklasse nicht bestimmen.', $currentGrade));
         }
 
         $followupGrade = self::Map[$currentGrade];
+
+        if($followupGrade === null) {
+            return null;
+        }
 
         return trim(
             (self::HasPrefix[$followupGrade] ? $currentPrefix : '') .

@@ -15,6 +15,7 @@ use App\Export\OrderBezReg\ExportRequest as BezRegExportRequest;
 use App\Export\OrderBezReg\ExportRequestType as BezRegExportRequestType;
 use App\FareLevel\FareLevelSetter;
 use App\Form\ChooseStudentForOrderType;
+use App\Form\Type\IbanType;
 use App\Order\Check\OrderChecker;
 use App\Order\Continuation\ContinueOrderManager;
 use App\Order\Continuation\ContinueOrdersRequest;
@@ -39,6 +40,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -72,7 +74,21 @@ class OrderCrudController extends AbstractCrudController
             ->overrideTemplate('crud/detail', 'admin/pages/orders/detail.html.twig')
             ->overrideTemplate('crud/edit', 'admin/pages/orders/edit.html.twig')
             ->renderContentMaximized()
-            ->setPaginatorPageSize(35);
+            ->setPaginatorPageSize(35)
+            ->setFormOptions([
+                'validation_groups' => fn(FormInterface $form): array => $this->getValidationGroups($form->getData())
+            ]);
+    }
+
+    /**
+     * The form shows the preview of the IBAN, which is no valid IBAN. Only a changed IBAN is validated, as in OrderType.
+     */
+    private function getValidationGroups(mixed $order): array {
+        if($order instanceof Order && $order->getIban() !== $order->getPreventEncryptionValue()) {
+            return [ 'Default', 'iban' ];
+        }
+
+        return [ 'Default' ];
     }
 
     public function configureFilters(Filters $filters): Filters {
@@ -166,6 +182,8 @@ class OrderCrudController extends AbstractCrudController
 
             FormField::addColumn(6),
             TextField::new('houseNumber', 'Hausnummer')
+                ->setRequired(false)
+                ->setFormTypeOption('empty_data', '')
                 ->hideOnIndex(),
 
             FormField::addColumn(6),
@@ -243,6 +261,7 @@ class OrderCrudController extends AbstractCrudController
                 ->hideOnIndex(),
             FormField::addColumn(6),
             TextField::new('iban', 'IBAN')
+                ->setFormType(IbanType::class)
                 ->setHelp('Die IBAN nach dem Abschicken des Formulars verschlüsselt und liegt online nicht mehr im Klartext vor. Wenn die IBAN hier nicht geändert wird, bleibt der verschlüsselte Wert erhalten.')
                 ->hideOnIndex(),
             FormField::addColumn(6),

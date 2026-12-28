@@ -27,13 +27,13 @@ class StudentSiblingType extends AbstractType {
         $students = [ ];
 
         if($user instanceof User) {
-            $students = $user->getAssociatedStudents()->toArray();
+            // The school may have listed siblings who are assigned to other parents only
+            foreach([...$user->getAssociatedStudents(), ...$options['listed_students']] as $student) {
+                $students[$student->getId()] = $student;
+            }
 
             if($options['exclude_student'] instanceof Student) {
-                $students = array_filter(
-                    $students,
-                    fn(Student $student): bool => $student->getId() !== $options['exclude_student']->getId()
-                );
+                unset($students[$options['exclude_student']->getId()]);
             }
         }
 
@@ -77,5 +77,7 @@ class StudentSiblingType extends AbstractType {
         parent::configureOptions($resolver);
         $resolver->setDefault('data_class', StudentSibling::class);
         $resolver->setDefault('exclude_student', null);
+        $resolver->setDefault('listed_students', [ ]);
+        $resolver->setAllowedTypes('listed_students', Student::class . '[]');
     }
 }

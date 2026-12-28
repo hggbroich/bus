@@ -4,7 +4,9 @@ namespace App\Tests\Functional\Order;
 
 use App\Entity\Order;
 use App\Tests\Functional\FunctionalTestCase;
+use DateTime;
 use Exception;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class SaveOrderTest extends FunctionalTestCase {
 
@@ -48,6 +50,23 @@ class SaveOrderTest extends FunctionalTestCase {
         $this->assertSame('1. Kind', $this->createOrder('90002', null)->getTicket()->getName());
     }
 
+    /**
+     * Siblings born on the same day are ordered by their first name.
+     */
+    public function testTicketDependsOnFirstnameForSameBirthday(): void {
+        $this->findStudent('90001')->setBirthday(new DateTime('2014-07-08'))->setFirstname('Anton');
+        $this->em()->flush();
+        $id = $this->createOrder('90001', '90002')->getId();
+        $this->assertSame('1. Kind', $this->reload($id)->getTicket()->getName());
+
+        $order = $this->reload($id);
+        $order->getStudent()->setFirstname('Zora');
+        $order->setFirstname('Zora');
+        $this->em()->flush();
+
+        $this->assertSame('2. Kind', $this->reload($id)->getTicket()->getName());
+    }
+
     public function testFareLevelDependsOnCity(): void {
         $id = $this->createOrder()->getId();
         $this->assertSame('Würselen', $this->reload($id)->getFareLevel()->getCity());
@@ -74,6 +93,67 @@ class SaveOrderTest extends FunctionalTestCase {
         $this->em()->flush();
 
         $this->assertCount(0, $this->reload($id)->getSiblings());
+    }
+
+    public function testOtherOrdersKeepTicketAndFareLevel(): void {
+        $id = $this->createOrder(createdAt: '-1 year')->getId();
+        $this->assignOtherTicketAndFareLevel($id);
+        $row = $this->fetchOrderRow($id);
+
+        $this->reload($id);
+        $this->createOrder('90002', '90001');
+
+        $this->assertSame($row, $this->fetchOrderRow($id));
+    }
+
+    public function testTicketIsAssignedAgainIfSiblingIsRemoved(): void {
+        $id = $this->createOrder('90002', '90001')->getId();
+        $this->assertSame('2. Kind', $this->reload($id)->getTicket()->getName());
+
+        $order = $this->reload($id);
+        $order->removeSibling($order->getSiblings()->first());
+        $this->em()->flush();
+
+        $this->assertSame('1. Kind', $this->reload($id)->getTicket()->getName());
+    }
+
+    /**
+     * @return iterable<string, array{callable(Order): void}>
+     */
+    public static function changesWithoutEffectOnTicket(): iterable {
+        yield 'depositor' => [ fn(Order $order) => $order->setDepositorFirstname('Erwin') ];
+        yield 'IBAN' => [ fn(Order $order) => $order->setIban(self::OTHER_IBAN) ];
+        yield 'customer ID' => [ fn(Order $order) => $order->setBusCompanyCustomerId('K-4711') ];
+    }
+
+    /**
+     * Ticket and fare level stay as ordered, unless data they depend on changes. Otherwise changed settings, such as the
+     * effective date of the next school year, would change running orders.
+     */
+    #[DataProvider('changesWithoutEffectOnTicket')]
+    public function testTicketAndFareLevelAreKeptIfOtherDataChanges(callable $change): void {
+        $id = $this->createOrder()->getId();
+        $this->assignOtherTicketAndFareLevel($id);
+        $row = $this->fetchOrderRow($id);
+
+        $change($this->reload($id));
+        $this->em()->flush();
+
+        $changedRow = $this->fetchOrderRow($id);
+        $this->assertSame($row['ticket_id'], $changedRow['ticket_id']);
+        $this->assertSame($row['fare_level_id'], $changedRow['fare_level_id']);
+    }
+
+    public function testTicketAndFareLevelAreAssignedAgainIfCityChanges(): void {
+        $id = $this->createOrder()->getId();
+        $this->assignOtherTicketAndFareLevel($id);
+
+        $this->reload($id)->setCity('Alsdorf');
+        $this->em()->flush();
+
+        $order = $this->reload($id);
+        $this->assertSame('1. Kind', $order->getTicket()->getName());
+        $this->assertSame('Alsdorf', $order->getFareLevel()->getCity());
     }
 
     private function reload(int $id): Order {

@@ -5,14 +5,12 @@ namespace App\Order;
 use App\Entity\Order;
 use App\Entity\Student;
 use App\Entity\StudentSibling;
-use App\Repository\SchoolRepositoryInterface;
 use App\Settings\OrderSettings;
 
 readonly class OrderFiller {
 
     public function __construct(
-        private OrderSettings $orderSettings,
-        private SchoolRepositoryInterface $schoolRepository
+        private OrderSettings $orderSettings
     ) { }
 
     public function copyProfileToOrder(Order $order, Student $student): Order{
@@ -50,25 +48,34 @@ readonly class OrderFiller {
         $order->setEncryptedIban($recent->getEncryptedIban());
         $order->setPreventEncryptionValue($recent->getIban());
 
-        // Refresh school so ORM knows about it
-        $ownSchool = null;
-        if($this->orderSettings->school !== null) {
-            $ownSchool = $this->schoolRepository->findById($this->orderSettings->school->getId());
-        }
-
         // Siblings
         foreach($recent->getSiblings() as $sibling) {
-            if($sibling->getStudentAtSchool()?->getId() !== $order->getStudent()->getId()) {
+            if(!$sibling->refersTo($order->getStudent()) && !$this->hasSibling($order, $sibling)) {
+                $source = $sibling->getStudentAtSchool() ?? $sibling; // the school may have corrected the data of the student
                 $order->addSibling(
                     new StudentSibling()
-                        ->setFirstname($sibling->getFirstname())
-                        ->setLastname($sibling->getLastname())
-                        ->setBirthday($sibling->getBirthday())
+                        ->setFirstname($source->getFirstname())
+                        ->setLastname($source->getLastname())
+                        ->setBirthday($source->getBirthday())
                         ->setStudentAtSchool($sibling->getStudentAtSchool())
-                        ->setSchool($sibling->getStudentAtSchool() ? $ownSchool : null)
+                        ->setSchool($sibling->getStudentAtSchool() !== null ? null : $sibling->getSchool()) // only siblings at other schools have one
                 );
             }
         }
+    }
+
+    /**
+     * Siblings at the school may have been added from the assigned students already. The ticket depends on the number
+     * of siblings, so they must not be added twice, even if the other order lists them from their former school.
+     */
+    private function hasSibling(Order $order, StudentSibling $sibling): bool {
+        foreach($order->getSiblings() as $existingSibling) {
+            if($existingSibling->getStudentAtSchool() !== null && $sibling->refersTo($existingSibling->getStudentAtSchool())) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function copyConfirmations(Order $order): void {

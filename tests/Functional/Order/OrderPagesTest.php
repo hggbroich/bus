@@ -4,7 +4,14 @@ namespace App\Tests\Functional\Order;
 
 use App\Entity\Country;
 use App\Entity\Order;
+use App\Entity\School;
+use App\Entity\StudentSibling;
+use App\Entity\User;
+use App\Settings\OrderSettings;
 use App\Tests\Functional\FunctionalTestCase;
+use DateTime;
+use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class OrderPagesTest extends FunctionalTestCase {
 
@@ -17,6 +24,69 @@ class OrderPagesTest extends FunctionalTestCase {
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'Mustermann');
         self::assertSelectorTextContains('body', '1. Kind');
+    }
+
+    /**
+     * Tickets are ordered for the next school year, so the last grade gets none. Classes without a known following
+     * grade can order.
+     */
+    public function testOrderingDependsOnFollowupGrade(): void {
+        $this->findStudent('90001')->setGrade('Q2');
+        $this->findStudent('90002')->setGrade('IVK');
+        $this->em()->flush();
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', '/orders');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorCount(1, '.bs-callout-warning');
+        self::assertSelectorTextContains('.bs-callout-warning', 'da Q2 die letzte Jahrgangsstufe ist');
+
+        $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));
+        self::assertResponseRedirects('http://localhost/orders');
+
+        $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90002')->getUuid()));
+        self::assertResponseIsSuccessful();
+    }
+
+    /**
+     * @return iterable<string, array{string[], bool}>
+     */
+    public static function requiredStatus(): iterable {
+        yield 'status of the student' => [ [ 'Neuaufnahme', '2' ], true ];
+        yield 'other status' => [ [ 'Aktive' ], false ];
+        yield 'no status' => [ [ ], true ];
+    }
+
+    /**
+     * @param string[] $requiredStatus
+     */
+    #[DataProvider('requiredStatus')]
+    public function testOrderingDependsOnStatus(array $requiredStatus, bool $canOrder): void {
+        $settingsManager = self::getContainer()->get(SettingsManagerInterface::class);
+        $settingsManager->get(OrderSettings::class)->requiredStatusForOrder = $requiredStatus;
+        $settingsManager->save();
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', '/orders');
+        self::assertSelectorCount($canOrder ? 0 : 2, '.bs-callout-warning');
+
+        $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));
+        $canOrder ? self::assertResponseIsSuccessful() : self::assertResponseRedirects('http://localhost/orders');
+    }
+
+    /**
+     * Showing orders checks them, but must not change them.
+     */
+    public function testListDoesNotChangeOrders(): void {
+        $id = $this->createOrder(createdAt: '-1 year')->getId();
+        $this->assignOtherTicketAndFareLevel($id);
+        $row = $this->fetchOrderRow($id);
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', '/orders');
+        self::assertResponseIsSuccessful();
+
+        $this->assertOnlyCheckResultChanged($row, $id);
     }
 
     public function testPlaceOrder(): void {
@@ -56,6 +126,101 @@ class OrderPagesTest extends FunctionalTestCase {
         $this->assertSame('eltern@example.com', $order->getCreatedBy());
     }
 
+    /**
+     * Siblings at the school are added from the assigned students and from the previous order. Each of them must be
+     * listed once, as the ticket depends on the number of siblings.
+     */
+    public function testSiblingsOfPreviousOrderAreAddedOnce(): void {
+        $this->createOrder(createdAt: '-1 year');
+
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));
+        self::assertResponseIsSuccessful();
+
+        $siblings = $crawler->filter('input[name^="order[siblings]"][name$="[firstname]"]')->each(fn($input) => $input->attr('value'));
+        $this->assertSame([ 'Lena' ], $siblings);
+    }
+
+    public function testSchoolOfSiblingAtOtherSchoolIsTakenOver(): void {
+        $id = $this->createOrder(createdAt: '-1 year')->getId();
+        $school = $this->em()->getRepository(School::class)->findOneBy([ 'schoolNumber' => 990002 ]);
+        $this->em()->find(Order::class, $id)->addSibling(
+            new StudentSibling()
+                ->setFirstname('Paul')
+                ->setLastname('Mustermann')
+                ->setBirthday(new DateTime('2010-05-06'))
+                ->setSchool($school)
+        );
+        $this->em()->flush();
+
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));
+        self::assertResponseIsSuccessful();
+
+        $paul = $crawler->filter('input[name^="order[siblings]"][name$="[firstname]"][value="Paul"]')->attr('name');
+        $schoolField = str_replace('[firstname]', '[school]', $paul);
+        $selected = $crawler->filter(sprintf('select[name="%s"] option[selected]', $schoolField))->each(fn($option) => $option->attr('value'));
+        $this->assertSame([ (string)$school->getId() ], $selected);
+    }
+
+    /**
+     * A student listed in an order of a sibling from their former school is not their own sibling.
+     */
+    public function testFormerSiblingAtOtherSchoolIsNotListedAsOwnSibling(): void {
+        $id = $this->createOrder('90001', null)->getId();
+        $this->addAsSiblingAtOtherSchool($id, '90002');
+
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90002')->getUuid()));
+        self::assertResponseIsSuccessful();
+
+        $siblings = $crawler->filter('input[name^="order[siblings]"][name$="[firstname]"]')->each(fn($input) => $input->attr('value'));
+        $this->assertSame([ 'Erik' ], $siblings);
+    }
+
+    /**
+     * A sibling who moved from another school to this one is listed once, as the ticket depends on the number of
+     * siblings.
+     */
+    public function testFormerSiblingAtOtherSchoolIsListedOnce(): void {
+        $id = $this->createOrder('90001', null, '-1 year')->getId();
+        $this->addAsSiblingAtOtherSchool($id, '90002');
+
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));
+        self::assertResponseIsSuccessful();
+
+        $siblings = $crawler->filter('input[name^="order[siblings]"][name$="[firstname]"]')->each(fn($input) => $input->attr('value'));
+        $this->assertSame([ 'Lena' ], $siblings);
+    }
+
+    public function testStudentIsNotOfferedAsOwnSiblingWhenEditing(): void {
+        $lena = $this->createOrder('90002', '90001');
+
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/%s/edit', $lena->getUuid()));
+        self::assertResponseIsSuccessful();
+
+        $offered = $crawler->filter('select[name="order[siblings][0][studentAtSchool]"] option')->each(fn($option) => $option->attr('value'));
+        $this->assertContains((string)$this->findStudent('90001')->getId(), $offered);
+        $this->assertNotContains((string)$this->findStudent('90002')->getId(), $offered);
+    }
+
+    /**
+     * The school may list a sibling who is assigned to other parents only. Parents must be able to save such an order.
+     */
+    public function testSiblingAssignedToOtherParentsIsKeptWhenEditing(): void {
+        $id = $this->createOrder()->getId();
+        $this->em()->getRepository(User::class)->findOneBy([ 'username' => 'eltern@example.com' ])->removeAssociatedBorrower($this->findStudent('90002'));
+        $this->em()->flush();
+
+        $this->submitEditForm($id, [ 'order[iban]' => self::OTHER_IBAN ]);
+
+        self::assertResponseRedirects();
+        $this->em()->clear();
+        $this->assertSame('90002', $this->em()->find(Order::class, $id)->getSiblings()->first()->getStudentAtSchool()?->getExternalId());
+    }
+
     public function testInvalidIbanIsReported(): void {
         $id = $this->createOrder()->getId();
 
@@ -63,6 +228,16 @@ class OrderPagesTest extends FunctionalTestCase {
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('form[name="order"]', '(IBAN)');
+        $this->assertSame(self::IBAN, $this->decrypt($this->fetchOrderRow($id)['encrypted_iban']));
+    }
+
+    public function testEmptyIbanIsReported(): void {
+        $id = $this->createOrder()->getId();
+
+        $this->submitEditForm($id, [ 'order[iban]' => '' ]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('form[name="order"]', 'nicht leer');
         $this->assertSame(self::IBAN, $this->decrypt($this->fetchOrderRow($id)['encrypted_iban']));
     }
 
@@ -81,6 +256,75 @@ class OrderPagesTest extends FunctionalTestCase {
         $this->client->followRedirect();
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', self::IBAN_PREVIEW);
+    }
+
+    /**
+     * The check of the IBAN ignores spaces of any kind, so the stored IBAN must not contain any either.
+     */
+    public function testIbanIsStoredWithoutSpacesOfAnyKind(): void {
+        $id = $this->createOrder()->getId();
+
+        $this->submitEditForm($id, [ 'order[iban]' => "de02\u{00A0}1203\u{202F}0000\u{200B}0000 2020 51" ]);
+
+        self::assertResponseRedirects();
+        $this->assertSame(self::OTHER_IBAN, $this->decrypt($this->fetchOrderRow($id)['encrypted_iban']));
+    }
+
+    /**
+     * Ticket and fare level stay as ordered, unless data they depend on changes.
+     */
+    public function testEditingIbanKeepsTicketAndFareLevel(): void {
+        $id = $this->createOrder()->getId();
+        $this->assignOtherTicketAndFareLevel($id);
+        $row = $this->fetchOrderRow($id);
+
+        $this->submitEditForm($id, [ 'order[iban]' => self::OTHER_IBAN ]);
+        self::assertResponseRedirects();
+
+        $changedRow = $this->fetchOrderRow($id);
+        $this->assertSame(self::OTHER_IBAN, $this->decrypt($changedRow['encrypted_iban']));
+        $this->assertSame($row['ticket_id'], $changedRow['ticket_id']);
+        $this->assertSame($row['fare_level_id'], $changedRow['fare_level_id']);
+    }
+
+    public function testEditingOrderAfterMovingChangesFareLevel(): void {
+        $id = $this->createOrder()->getId();
+        $this->findStudent('90001')->setPlz(52477)->setCity('Alsdorf');
+        $this->em()->flush();
+
+        $this->submitEditForm($id, [ ]);
+        self::assertResponseRedirects();
+
+        $this->em()->clear();
+        $this->assertSame('Alsdorf', $this->em()->find(Order::class, $id)->getFareLevel()->getCity());
+    }
+
+    /**
+     * An order takes over the postal code of the student, which the import leaves empty if it is unknown.
+     */
+    public function testOrderFormOpensForChildWithoutPostalCode(): void {
+        $this->findStudent('90001')->setPlz(null);
+        $this->em()->flush();
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));
+
+        self::assertResponseIsSuccessful();
+    }
+
+    /**
+     * Parents cannot enter the house number of the child, so a missing one must not keep them from saving the order.
+     */
+    public function testOrderOfChildWithoutHouseNumberCanBeEdited(): void {
+        $id = $this->createOrder()->getId();
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET house_number = \'\' WHERE id = ?', [ $id ]);
+        $this->em()->getConnection()->executeStatement('UPDATE student SET house_number = \'\'');
+        $this->em()->clear();
+
+        $this->submitEditForm($id, [ 'order[iban]' => self::OTHER_IBAN ]);
+
+        self::assertResponseRedirects();
+        $this->assertSame(self::OTHER_IBAN, $this->decrypt($this->fetchOrderRow($id)['encrypted_iban']));
     }
 
     public function testEditOrderWithNewIban(): void {
@@ -115,6 +359,55 @@ class OrderPagesTest extends FunctionalTestCase {
         $this->login('api@example.com');
         $this->client->request('GET', sprintf('/orders/%s/edit', $uuid));
         self::assertResponseRedirects('http://localhost/orders');
+    }
+
+    public function testOrderOfOtherParentsIsNotShown(): void {
+        $uuid = $this->createOrder()->getUuid();
+
+        $this->login('api@example.com');
+        $this->client->request('GET', sprintf('/orders/%s', $uuid));
+        self::assertResponseRedirects('http://localhost/orders');
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', sprintf('/orders/%s', $uuid));
+        self::assertResponseIsSuccessful();
+    }
+
+    public function testOrderCannotBePlacedForStudentOfOtherParents(): void {
+        $student = $this->findStudent('90002');
+        $this->em()->getRepository(User::class)->findOneBy([ 'username' => 'eltern@example.com' ])->removeAssociatedBorrower($student);
+        $this->em()->flush();
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', sprintf('/orders/place/%s', $student->getUuid()));
+        self::assertResponseRedirects('http://localhost/orders');
+    }
+
+    /**
+     * @return iterable<string, string[]>
+     */
+    public static function changingPages(): iterable {
+        yield 'edit' => [ 'edit' ];
+        yield 'remove' => [ 'remove' ];
+    }
+
+    /**
+     * Orders of previous windows can only be viewed, even if a new window is open.
+     */
+    #[DataProvider('changingPages')]
+    public function testOrderOfPreviousWindowCannotBeChanged(string $page): void {
+        $previous = $this->createOrder(createdAt: '-1 year')->getUuid();
+        $current = $this->createOrder('90002', '90001')->getUuid();
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', sprintf('/orders/%s/%s', $previous, $page));
+        self::assertResponseRedirects('http://localhost/orders');
+
+        $this->client->request('GET', sprintf('/orders/%s', $previous));
+        self::assertResponseIsSuccessful();
+
+        $this->client->request('GET', sprintf('/orders/%s/%s', $current, $page));
+        self::assertResponseIsSuccessful();
     }
 
     /**

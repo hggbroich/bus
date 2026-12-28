@@ -69,6 +69,37 @@ class AdminPagesTest extends FunctionalTestCase {
         self::assertResponseStatusCodeSame(403);
     }
 
+    /**
+     * @return iterable<string, array{string, string, int}>
+     */
+    public static function pagesForRoles(): iterable {
+        $adminPages = [ 'settings/app', 'settings/orders', 'settings/profile', 'settings/import', 'settings/export', 'city', 'street', 'country', 'ticket', 'fare-level', 'payment-interval', 'api-access-token', 'api-access-token/new' ];
+
+        foreach($adminPages as $page) {
+            foreach([ 'ROLE_STUDENT_ADMIN', 'ROLE_ORDER_ADMIN' ] as $role) {
+                yield sprintf('%s %s', $page, $role) => [ $page, $role, 403 ];
+            }
+        }
+
+        yield 'student ROLE_STUDENT_ADMIN' => [ 'student', 'ROLE_STUDENT_ADMIN', 200 ];
+        yield 'order ROLE_ORDER_ADMIN' => [ 'order', 'ROLE_ORDER_ADMIN', 200 ];
+        yield 'order/create ROLE_ORDER_ADMIN' => [ 'order/create', 'ROLE_ORDER_ADMIN', 200 ];
+    }
+
+    /**
+     * Settings, catalogs and API tokens are reserved for ROLE_ADMIN, as the menu shows.
+     */
+    #[DataProvider('pagesForRoles')]
+    public function testPagesDependOnRole(string $page, string $role, int $expectedStatusCode): void {
+        $user = $this->em()->getRepository(User::class)->findOneBy([ 'username' => 'api@example.com' ]);
+        $user->setRoles([ 'ROLE_USER', $role ]);
+        $this->em()->flush();
+
+        $this->login('api@example.com');
+        $this->client->request('GET', sprintf('/admin/%s', $page));
+        self::assertResponseStatusCodeSame($expectedStatusCode);
+    }
+
     public function testOrderList(): void {
         $this->createOrder();
 
@@ -87,6 +118,19 @@ class AdminPagesTest extends FunctionalTestCase {
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', self::IBAN_PREVIEW);
         self::assertSelectorTextContains('body', 'Lena');
+    }
+
+    public function testShowingOrderDoesNotChangeIt(): void {
+        $id = $this->createOrder(createdAt: '-1 year')->getId();
+        $this->assignOtherTicketAndFareLevel($id);
+        $row = $this->fetchOrderRow($id);
+
+        foreach([ '/admin/order/%d', '/admin/order/%d/edit' ] as $page) {
+            $this->client->request('GET', sprintf($page, $id));
+            self::assertResponseIsSuccessful();
+        }
+
+        $this->assertOnlyCheckResultChanged($row, $id);
     }
 
     public function testEditOrder(): void {
@@ -109,6 +153,71 @@ class AdminPagesTest extends FunctionalTestCase {
         $this->assertSame('Lena Marie', $order->getSiblings()->first()->getFirstname());
         $this->assertSame($encryptedIban, $order->getEncryptedIban());
         $this->assertSame('admin@example.com', $order->getUpdatedBy());
+    }
+
+    /**
+     * The import stores a missing house number as empty, which must not keep the school from saving the order.
+     */
+    public function testOrderWithoutHouseNumberCanBeSaved(): void {
+        $id = $this->createOrder()->setHouseNumber('')->getId();
+        $this->em()->flush();
+
+        $crawler = $this->client->request('GET', sprintf('/admin/order/%d/edit', $id));
+        $this->assertNull($crawler->filter('input[name="Order[houseNumber]"]')->attr('required'), 'The browser must not insist on a house number.');
+        $this->client->submit($crawler->filter('form[name="Order"]')->form([ 'Order[busCompanyCustomerId]' => 'K-4711' ]));
+
+        self::assertResponseRedirects();
+        $row = $this->fetchOrderRow($id);
+        $this->assertSame([ '', 'K-4711' ], [ $row['house_number'], $row['bus_company_customer_id'] ]);
+    }
+
+    /**
+     * @return iterable<string, string[]>
+     */
+    public static function invalidIbans(): iterable {
+        yield 'wrong check digits' => [ 'DE00370400440532013000' ];
+        yield 'preview' => [ '******************1234' ];
+        yield 'empty' => [ '' ];
+    }
+
+    /**
+     * A preview or an invalid IBAN would replace the encrypted IBAN, which then cannot be restored.
+     */
+    #[DataProvider('invalidIbans')]
+    public function testInvalidIbanIsRejected(string $iban): void {
+        $id = $this->createOrder()->getId();
+        $encryptedIban = $this->fetchOrderRow($id)['encrypted_iban'];
+
+        $crawler = $this->client->request('GET', sprintf('/admin/order/%d/edit', $id));
+        $this->client->submit($crawler->filter('form[name="Order"]')->form([ 'Order[iban]' => $iban ]));
+
+        self::assertResponseStatusCodeSame(422);
+        $this->assertSame($encryptedIban, $this->fetchOrderRow($id)['encrypted_iban']);
+    }
+
+    /**
+     * The IBAN is stored as the parents enter it, without spaces of any kind and in capitals.
+     */
+    public function testIbanIsStoredWithoutSpaces(): void {
+        $id = $this->createOrder()->getId();
+
+        $crawler = $this->client->request('GET', sprintf('/admin/order/%d/edit', $id));
+        $this->client->submit($crawler->filter('form[name="Order"]')->form([ 'Order[iban]' => "de02 1203\u{00A0}0000\u{202F}0000 2020 51" ]));
+
+        self::assertResponseRedirects();
+        $row = $this->fetchOrderRow($id);
+        $this->assertSame(self::OTHER_IBAN, $this->decrypt($row['encrypted_iban']));
+        $this->assertSame(self::OTHER_IBAN_PREVIEW, $row['iban']);
+    }
+
+    public function testAccountHolderBornAfterEffectiveDateIsRejected(): void {
+        $id = $this->createOrder()->getId();
+
+        $crawler = $this->client->request('GET', sprintf('/admin/order/%d/edit', $id));
+        $this->client->submit($crawler->filter('form[name="Order"]')->form([ 'Order[depositorBirthday]' => '2090-01-01' ]));
+
+        self::assertResponseStatusCodeSame(422);
+        $this->assertSame('1980-01-01', $this->fetchOrderRow($id)['depositor_birthday']);
     }
 
     public function testCreateOrder(): void {
@@ -166,6 +275,48 @@ class AdminPagesTest extends FunctionalTestCase {
         $this->assertSame(7.25, $student->getConfirmedDistanceToPublicSchool());
     }
 
+    /**
+     * The school withdraws a confirmation by clearing the distance.
+     */
+    public function testEmptyDistanceIsNotConfirmed(): void {
+        $crawler = $this->client->request('GET', sprintf('/admin/student/%d/edit', $this->findStudent('90001')->getId()));
+
+        $this->client->submit($crawler->filter('form[name="Student"]')->form([
+            'Student[distanceToSchool]' => '',
+            'Student[confirmedDistanceToSchool]' => '',
+            'Student[distanceToPublicSchool]' => '',
+            'Student[confirmedDistanceToPublicSchool]' => ''
+        ]));
+
+        self::assertResponseRedirects();
+        $student = $this->findStudent('90001');
+        $this->assertSame(
+            [ 0.0, 0.0, 0.0, 0.0 ],
+            [ $student->getDistanceToSchool(), $student->getConfirmedDistanceToSchool(), $student->getDistanceToPublicSchool(), $student->getConfirmedDistanceToPublicSchool() ]
+        );
+    }
+
+    /**
+     * Only distances changed by parents need a new confirmation.
+     */
+    public function testStudentAdminKeepsConfirmedDistance(): void {
+        $user = $this->em()->getRepository(User::class)->findOneBy([ 'username' => 'api@example.com' ]);
+        $user->setRoles([ 'ROLE_USER', 'ROLE_STUDENT_ADMIN' ]);
+        $this->em()->flush();
+
+        $this->login('api@example.com');
+        $crawler = $this->client->request('GET', sprintf('/admin/student/%d/edit', $this->findStudent('90001')->getId()));
+        $this->client->submit($crawler->filter('form[name="Student"]')->form([
+            'Student[distanceToSchool]' => '3,4',
+            'Student[confirmedDistanceToSchool]' => '3,4'
+        ]));
+        self::assertResponseRedirects();
+
+        $student = $this->findStudent('90001');
+        $this->assertSame(3.4, $student->getDistanceToSchool());
+        $this->assertSame(3.4, $student->getConfirmedDistanceToSchool());
+    }
+
     public function testSchoolAutocompletion(): void {
         $crawler = $this->client->request('GET', sprintf('/admin/student/%d/edit', $this->findStudent('90001')->getId()));
 
@@ -173,6 +324,35 @@ class AdminPagesTest extends FunctionalTestCase {
         self::assertResponseIsSuccessful();
         $this->assertStringContainsString('990002', $this->client->getResponse()->getContent());
         $this->assertStringNotContainsString('990001', $this->client->getResponse()->getContent());
+    }
+
+    /**
+     * Who may edit orders can also search for the students and schools of siblings, but not see their lists.
+     */
+    public function testAutocompletionOfOrderForm(): void {
+        $id = $this->createOrder()->getId();
+        $user = $this->em()->getRepository(User::class)->findOneBy([ 'username' => 'api@example.com' ]);
+        $user->setRoles([ 'ROLE_USER', 'ROLE_ORDER_ADMIN' ]);
+        $this->em()->flush();
+
+        $this->login('api@example.com');
+        $crawler = $this->client->request('GET', sprintf('/admin/order/%d/edit', $id));
+        $urls = $crawler->filter('select[data-ea-autocomplete-endpoint-url]')->each(fn($select) => $select->attr('data-ea-autocomplete-endpoint-url'));
+
+        $results = '';
+        foreach($urls as $url) {
+            $this->client->request('GET', $url . '&query=');
+            self::assertResponseIsSuccessful();
+            $results .= $this->client->getResponse()->getContent();
+        }
+
+        $this->assertStringContainsString('Mustermann', $results);
+        $this->assertStringContainsString('990002', $results);
+
+        foreach([ '/admin/student', '/admin/school' ] as $page) {
+            $this->client->request('GET', $page);
+            self::assertResponseStatusCodeSame(403);
+        }
     }
 
     public function testCreateApiAccessToken(): void {
@@ -222,6 +402,18 @@ class AdminPagesTest extends FunctionalTestCase {
         $settings = $this->getSettings(ProfileSettings::class);
         $this->assertTrue($settings->lockStopIfDistanceIsConfirmed);
         $this->assertFalse($settings->lockDistanceToSchoolIfConfirmed);
+    }
+
+    /**
+     * A page saves only its own settings. Incomplete settings of other pages, as after a new installation, must not
+     * prevent this.
+     */
+    public function testSettingsAreSavedWhileOtherSettingsAreIncomplete(): void {
+        $this->em()->getConnection()->executeStatement('DELETE FROM setting WHERE `key` = ?', [ 'app' ]);
+
+        $this->submitSettings('profile', [ 'form[lockStopIfDistanceIsConfirmed]' => true ]);
+
+        $this->assertTrue($this->getSettings(ProfileSettings::class)->lockStopIfDistanceIsConfirmed);
     }
 
     public function testSaveExportSettings(): void {

@@ -4,10 +4,15 @@ namespace App\Tests\Functional\Order;
 
 use App\Entity\Order;
 use App\Entity\ProcessedMessage;
+use App\Entity\School;
+use App\Entity\StudentSibling;
+use App\Order\Check\OrderChecker;
+use App\Order\Check\Violation;
 use App\Settings\OrderSettings;
 use App\Tests\Functional\FunctionalTestCase;
 use DateTime;
 use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -15,6 +20,8 @@ class CheckOrdersTest extends FunctionalTestCase {
 
     public function testOrdersAreCheckedByWorker(): void {
         $id = $this->createOrder('90001', '90002')->getId();
+        $this->assignOtherTicketAndFareLevel($id);
+        $row = $this->fetchOrderRow($id);
 
         $settingsManager = self::getContainer()->get(SettingsManagerInterface::class);
         $orderSettings = $settingsManager->get(OrderSettings::class);
@@ -34,6 +41,68 @@ class CheckOrdersTest extends FunctionalTestCase {
         $this->assertNotNull($order->getLastCheckedAt());
         $this->assertTrue($order->isIncorrect(), 'There is no order for the sibling.');
         $this->assertSame(self::IBAN, $this->decrypt($order->getEncryptedIban()));
+
+        $this->assertOnlyCheckResultChanged($row, $id);
+    }
+
+    public function testOrdersAreNotCheckedWithoutEndOfCheckWindow(): void {
+        $this->createOrder();
+
+        $settingsManager = self::getContainer()->get(SettingsManagerInterface::class);
+        $orderSettings = $settingsManager->get(OrderSettings::class);
+        $orderSettings->checkWindowStart = new DateTime('-1 day');
+        $orderSettings->checkWindowEnd = null;
+        $settingsManager->save();
+
+        $this->runConsoleCommand('app:orders:check');
+        $this->assertSame(0, $this->em()->getConnection()->fetchOne('SELECT COUNT(*) FROM messenger_messages'));
+    }
+
+    /**
+     * @return iterable<string, array{string, string|null, bool}>
+     */
+    public static function foreignSiblingsOfOtherOrder(): iterable {
+        yield 'same' => [ '2010-05-06', '990002', false ];
+        yield 'other birthday' => [ '2010-05-07', '990002', true ];
+        yield 'other school' => [ '2010-05-06', null, true ];
+    }
+
+    /**
+     * Siblings at other schools must be listed the same way in the orders of all siblings at the school, as the ticket
+     * depends on them.
+     */
+    #[DataProvider('foreignSiblingsOfOtherOrder')]
+    public function testForeignSiblingsMustBeTheSame(string $birthday, string|null $schoolNumber, bool $isReported): void {
+        $this->setCheckWindow();
+        $erik = $this->createOrder('90001', '90002')->getId();
+        $lena = $this->createOrder('90002', '90001')->getId();
+        $this->addForeignSibling($erik, '2010-05-06', '990002');
+        $this->addForeignSibling($lena, $birthday, $schoolNumber);
+
+        $violations = self::getContainer()->get(OrderChecker::class)->check($this->em()->find(Order::class, $erik), markOrdersIncorrect: false)->violations;
+
+        $messages = array_map(fn(Violation $violation) => $violation->messageKey, $violations);
+        $this->assertSame($isReported, in_array('orders.checks.foreign_siblings.message', $messages));
+    }
+
+    private function setCheckWindow(): void {
+        $settingsManager = self::getContainer()->get(SettingsManagerInterface::class);
+        $orderSettings = $settingsManager->get(OrderSettings::class);
+        $orderSettings->checkWindowStart = new DateTime('-1 day');
+        $orderSettings->checkWindowEnd = new DateTime('+1 day');
+        $settingsManager->save();
+    }
+
+    private function addForeignSibling(int $id, string $birthday, string|null $schoolNumber): void {
+        $this->em()->find(Order::class, $id)->addSibling(
+            new StudentSibling()
+                ->setFirstname('Paul')
+                ->setLastname('Mustermann')
+                ->setBirthday(new DateTime($birthday))
+                ->setSchool($schoolNumber === null ? null : $this->em()->getRepository(School::class)->findOneBy([ 'schoolNumber' => (int)$schoolNumber ]))
+        );
+        $this->em()->flush();
+        $this->em()->clear();
     }
 
     /**

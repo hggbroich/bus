@@ -14,10 +14,12 @@ use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
+use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-#[IsGranted('ROLE_STUDENT_ADMIN')]
+// Forms for orders search for schools as well
+#[IsGranted(new Expression('is_granted("ROLE_STUDENT_ADMIN") or (subject === "autocomplete" and is_granted("ROLE_ORDER_ADMIN"))'), subject: new Expression('request.attributes.get("crudAction")'))]
 class SchoolCrudController extends AbstractCrudController
 {
 

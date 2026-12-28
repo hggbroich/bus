@@ -70,6 +70,7 @@ class ImportRequestType extends AbstractType {
             ])
             ->add('remove', CheckboxType::class, [
                 'label' => 'Nicht in der CSV-Datei aufgeführte Schülerinnen und Schüler löschen',
+                'help' => 'Wer in einer Bestellung vorkommt, bleibt mit dem Status „Abgänger“ erhalten.',
                 'required' => false
             ]);
     }

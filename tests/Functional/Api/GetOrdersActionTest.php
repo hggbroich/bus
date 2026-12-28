@@ -6,6 +6,7 @@ use App\Entity\Country;
 use App\Entity\FareLevel;
 use App\Entity\Order;
 use App\Entity\Ticket;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Other applications read this response. Names, types and formats of all fields are part of the contract.
@@ -121,5 +122,21 @@ class GetOrdersActionTest extends ApiTestCase {
         $this->assertSame([ $id ], array_column($this->requestApi('/api/orders?start=2026-09-01&end=2026-09-02'), 'id'));
         $this->assertSame([ ], $this->requestApi('/api/orders?start=2026-09-02&end=2026-09-30'));
         $this->assertSame([ ], $this->requestApi('/api/orders?start=2026-08-01&end=2026-09-01'), 'The range ends at the beginning of the last day.');
+    }
+
+    /**
+     * @return iterable<string, string[]>
+     */
+    public static function invalidRanges(): iterable {
+        yield 'no range' => [ '' ];
+        yield 'no end' => [ '?start=2026-09-01' ];
+        yield 'end before start' => [ '?start=2026-09-30&end=2026-09-01' ];
+        yield 'invalid date' => [ '?start=gestern&end=2026-09-01' ];
+    }
+
+    #[DataProvider('invalidRanges')]
+    public function testInvalidRangeIsRejected(string $query): void {
+        $this->client->request('GET', '/api/orders' . $query, server: [ 'HTTP_AUTHORIZATION' => sprintf('Bearer %s', self::API_TOKEN) ]);
+        self::assertResponseStatusCodeSame(400);
     }
 }

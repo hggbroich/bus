@@ -13,7 +13,8 @@ readonly class DistanceToSchoolChecker implements ProfileCheckerInterface {
 
     #[Override]
     public function check(Student $student): Violation|null {
-        if($student->getDistanceToSchool() > 0) {
+        // Parents need not enter a distance the school knows already
+        if($student->getDistanceToSchool() > 0 || $student->isDistanceToSchoolConfirmed()) {
             return null;
         }
 

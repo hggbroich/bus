@@ -33,14 +33,9 @@ readonly class OrderChecker {
             );
         }
 
-        if($markOrdersIncorrect === true && count($violations) > 0) {
-            $order->setIsIncorrect(true);
-        } else if($markOrdersIncorrect === true && count($violations) === 0) {
-            $order->setIsIncorrect(false);
+        if($markOrdersIncorrect === true) {
+            $this->orderRepository->updateCheckResult($order, count($violations) > 0, $this->dateHelper->getNow());
         }
-
-        $order->setLastCheckedAt($this->dateHelper->getNow());
-        $this->orderRepository->persist($order);
 
         return new ViolationList(
             $order->getId(),
@@ -49,7 +44,7 @@ readonly class OrderChecker {
     }
 
     public function checkAllInCurrentWindowAsync(): int {
-        if($this->orderSettings->checkWindowStart === null || $this->orderSettings->checkWindowEnd === true) {
+        if($this->orderSettings->checkWindowStart === null || $this->orderSettings->checkWindowEnd === null) {
             return 0;
         }
 

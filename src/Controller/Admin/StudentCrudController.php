@@ -35,6 +35,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 use Exception;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
+use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -42,7 +43,8 @@ use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-#[IsGranted('ROLE_STUDENT_ADMIN')]
+// Forms for orders search for students as well
+#[IsGranted(new Expression('is_granted("ROLE_STUDENT_ADMIN") or (subject === "autocomplete" and is_granted("ROLE_ORDER_ADMIN"))'), subject: new Expression('request.attributes.get("crudAction")'))]
 class StudentCrudController extends AbstractCrudController
 {
     public function __construct(private readonly AdminUrlGenerator $urlGenerator) {
@@ -209,6 +211,7 @@ class StudentCrudController extends AbstractCrudController
             NumberField::new('distanceToPublicSchool')
                 ->setLabel('Distanz zur öffentlichen Schule (Eltern)')
                 ->setRequired(false)
+                ->setFormTypeOption('empty_data', '0')
                 ->setHelp('in km')
                 ->hideOnIndex(),
             BooleanField::new('isDistanceToPublicSchoolConfirmed', 'Distanz zur öff. Schule bestätigt')
@@ -219,6 +222,7 @@ class StudentCrudController extends AbstractCrudController
             DistanceField::new('confirmedDistanceToPublicSchool')
                 ->setLabel('Distanz zur öffentlichen Schule (geprüft)')
                 ->setRequired(false)
+                ->setFormTypeOption('empty_data', '0')
                 ->setHelp('in km')
                 ->setFormTypeOption('school_field_id', 'Student_publicSchool_autocomplete')
                 ->hideOnIndex(),
@@ -227,6 +231,7 @@ class StudentCrudController extends AbstractCrudController
             NumberField::new('distanceToSchool')
                 ->setLabel('Distanz zur Schule (Eltern)')
                 ->setRequired(false)
+                ->setFormTypeOption('empty_data', '0')
                 ->setHelp('in km')
                 ->hideOnIndex(),
             BooleanField::new('isDistanceToSchoolConfirmed', 'Distanz zur Schule bestätigt')
@@ -237,6 +242,7 @@ class StudentCrudController extends AbstractCrudController
             DistanceField::new('confirmedDistanceToSchool')
                 ->setLabel('Distanz zur Schule (geprüft)')
                 ->setRequired(false)
+                ->setFormTypeOption('empty_data', '0')
                 ->setHelp('in km')
                 ->hideOnIndex(),
         ];
@@ -251,7 +257,13 @@ class StudentCrudController extends AbstractCrudController
         if($form->isSubmitted() && $form->isValid()) {
             try {
                 $result = $importer->import($importRequest);
-                $this->addFlash('success', sprintf('%d Schüler neu importiert und %d Schüler aktualisiert.', $result->added, $result->updated));
+                $this->addFlash('success', sprintf('%d Schüler neu importiert, %d Schüler aktualisiert und %d Schüler gelöscht.', $result->added, $result->updated, $result->removed));
+
+                if(count($result->kept) > 0) {
+                    // The admin area shows messages as HTML.
+                    $names = htmlspecialchars(implode('; ', $result->kept));
+                    $this->addFlash('warning', sprintf('%d Schüler fehlen in der CSV-Datei, wurden aber nicht gelöscht, da sie in Bestellungen vorkommen. Sie haben jetzt den Status „Abgänger“: %s', count($result->kept), $names));
+                }
 
                 $url = $this->urlGenerator->setController(StudentCrudController::class)->setAction(Action::INDEX)->generateUrl();
                 return $this->redirect($url);

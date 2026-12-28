@@ -35,7 +35,7 @@ class AppSettingsActionController extends AbstractController {
         $form->handleRequest($request);
         if ($form->isSubmitted() && $form->isValid()) {
             $this->settingsManager->mergeTemporaryCopy($settings);
-            $this->settingsManager->save();
+            $this->settingsManager->save($settings);
 
             $this->addFlash('success', 'settings.success');
             return $this->redirect(

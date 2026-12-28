@@ -69,17 +69,33 @@ readonly class CsvSchildImporter {
             $this->studentRepository->persist($student);
         }
 
+        $kept = [ ];
+
         if($request->remove) {
+            $idsInOrders = $this->studentRepository->findIdsInOrders();
+
             foreach ($existingStudents as $externalId => $student) {
-                if (!in_array($externalId, $targetStudentIds)) {
-                    $this->studentRepository->remove($student);
+                if (in_array($externalId, $targetStudentIds)) {
+                    continue;
                 }
+
+                // Removing the student would remove these orders, which the school needs for billing. The status keeps
+                // students who left from getting another order.
+                if(in_array($student->getId(), $idsInOrders)) {
+                    $student->setStatus($this->getStatus(9));
+                    $this->studentRepository->persist($student);
+                    $kept[] = sprintf('%s, %s', $student->getLastname(), $student->getFirstname());
+                    continue;
+                }
+
+                $this->studentRepository->remove($student);
+                $removed++;
             }
         }
 
         $this->studentRepository->commit();
 
-        return new ImportResult($added, $updated, $removed);
+        return new ImportResult($added, $updated, $removed, $kept);
     }
 
     private function getStatus(?int $status): string {

@@ -12,7 +12,9 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 #[AsDoctrineListener(event: Events::onFlush)]
 readonly class StudentUpdatedEventSubscriber {
 
+    // A confirmed distance belongs to the public school it was measured to.
     private const array ResetMap = [
+        'publicSchool' => 'confirmedDistanceToPublicSchool',
         'distanceToPublicSchool' => 'confirmedDistanceToPublicSchool',
         'distanceToSchool' => 'confirmedDistanceToSchool',
     ];
@@ -20,7 +22,8 @@ readonly class StudentUpdatedEventSubscriber {
     public function __construct(private AuthorizationCheckerInterface $authorizationChecker) { }
 
     public function onFlush(OnFlushEventArgs $eventArgs): void {
-        if($this->authorizationChecker->isGranted('ROLE_ADMIN')) {
+        // Distances entered by the school are confirmed already, only those of parents need to be checked again
+        if($this->authorizationChecker->isGranted('ROLE_STUDENT_ADMIN')) {
             return;
         }
 

@@ -21,7 +21,7 @@ readonly class CheckOrdersCommand {
     }
 
     public function __invoke(SymfonyStyle $io): int {
-        if($this->orderSettings->checkWindowStart === null || $this->orderSettings->checkWindowEnd === true) {
+        if($this->orderSettings->checkWindowStart === null || $this->orderSettings->checkWindowEnd === null) {
             $io->success('Aktuell gibt es kein Überprüfungszeitfenster (siehe Einstellungen), mache nichts.');
             return Command::SUCCESS;
         }

@@ -247,6 +247,49 @@ abstract class FunctionalTestCase extends WebTestCase {
     }
 
     /**
+     * Simulates an order whose ticket and fare level were assigned with a configuration that has changed since. The
+     * entity manager is cleared afterwards, so that it loads the changed order.
+     */
+    protected function assignOtherTicketAndFareLevel(int $id): void {
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET ticket_id = ?, fare_level_id = ? WHERE id = ?', [
+            $this->em()->getRepository(Ticket::class)->findOneBy([ 'priority' => 1 ])->getId(),
+            $this->em()->getRepository(FareLevel::class)->findOneBy([ 'city' => 'Alsdorf' ])->getId(),
+            $id
+        ]);
+        $this->em()->clear();
+    }
+
+    /**
+     * Lists a student as sibling at a primary school, as parents do before the student moves to this school.
+     */
+    protected function addAsSiblingAtOtherSchool(int $orderId, string $externalId): void {
+        $school = new School()->setSchoolNumber(990004)->setName('Grundschule Würselen')->setAddress('Schulweg 4')->setCity('Würselen');
+        $this->em()->persist($school);
+
+        $student = $this->findStudent($externalId);
+        $this->em()->find(Order::class, $orderId)->addSibling(
+            new StudentSibling()
+                ->setFirstname($student->getFirstname())
+                ->setLastname($student->getLastname())
+                ->setBirthday($student->getBirthday())
+                ->setSchool($school)
+        );
+        $this->em()->flush();
+        $this->em()->clear();
+    }
+
+    /**
+     * The result of a check is stored, but it is no change of the order.
+     */
+    protected function assertOnlyCheckResultChanged(array $before, int $id): void {
+        $after = $this->fetchOrderRow($id);
+        $this->assertNotNull($after['last_checked_at'], 'The order was checked.');
+
+        unset($before['is_incorrect'], $before['last_checked_at'], $after['is_incorrect'], $after['last_checked_at']);
+        $this->assertSame($before, $after);
+    }
+
+    /**
      * Reads the order without Doctrine's identity map, so that tests see what is stored.
      *
      * @return array<string, mixed>
