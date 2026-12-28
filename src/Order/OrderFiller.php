@@ -69,19 +69,7 @@ readonly class OrderFiller {
     }
 
     public function applyFromOtherOrder(Order $order, Order $recent): void {
-        $order->setDepositorFirstname($recent->getDepositorFirstname());
-        $order->setDepositorLastname($recent->getDepositorLastname());
-        $order->setDepositorBirthday($recent->getDepositorBirthday());
-        $order->setDepositorStreet($recent->getDepositorStreet());
-        $order->setDepositorHouseNumber($recent->getDepositorHouseNumber());
-        $order->setDepositorPlz($recent->getDepositorPlz());
-        $order->setDepositorCity($recent->getDepositorCity());
-        $order->setDepositorCountry($recent->getDepositorCountry());
-        $order->setDepositorPhoneNumber($recent->getDepositorPhoneNumber());
-        $order->setDepositorEmail($recent->getDepositorEmail());
-        $order->setIban($recent->getIban());
-        $order->setEncryptedIban($recent->getEncryptedIban());
-        $order->setPreventEncryptionValue($recent->getIban());
+        $this->copyAccount($order, $recent);
 
         // Siblings
         foreach($recent->getSiblings() as $sibling) {
@@ -97,6 +85,25 @@ readonly class OrderFiller {
                 );
             }
         }
+    }
+
+    /**
+     * The portal cannot decrypt the IBAN, so it takes the encrypted one and keeps the preview from being encrypted.
+     */
+    public function copyAccount(Order $order, Order $source): void {
+        $order->setDepositorFirstname($source->getDepositorFirstname());
+        $order->setDepositorLastname($source->getDepositorLastname());
+        $order->setDepositorBirthday($source->getDepositorBirthday());
+        $order->setDepositorStreet($source->getDepositorStreet());
+        $order->setDepositorHouseNumber($source->getDepositorHouseNumber());
+        $order->setDepositorPlz($source->getDepositorPlz());
+        $order->setDepositorCity($source->getDepositorCity());
+        $order->setDepositorCountry($source->getDepositorCountry());
+        $order->setDepositorPhoneNumber($source->getDepositorPhoneNumber());
+        $order->setDepositorEmail($source->getDepositorEmail());
+        $order->setIban($source->getIban());
+        $order->setEncryptedIban($source->getEncryptedIban());
+        $order->setPreventEncryptionValue($source->getIban());
     }
 
     /**
