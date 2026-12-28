@@ -69,5 +69,8 @@ class DashboardController extends AbstractDashboardController
 
         yield MenuItem::section('API')->setPermission('ROLE_ADMIN');
         yield MenuItem::linkTo(ApiAccessTokenCrudController::class, 'API-Token', 'fa fa-key')->setPermission('ROLE_ADMIN');
+
+        yield MenuItem::section('Protokoll')->setPermission('ROLE_ADMIN');
+        yield MenuItem::linkToUrl('Änderungen', 'fas fa-clock-rotate-left', $this->generateUrl('dh_auditor_list_audits'))->setPermission('ROLE_ADMIN');
     }
 }

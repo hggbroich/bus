@@ -314,3 +314,13 @@ profile:
 
 administration:
     label: Verwaltung
+
+audit:
+    origins:
+        parents: Elternseiten
+        admin: Admin-Bereich
+        api: Schnittstelle
+        console: Konsole
+        ContinueOrderMessage: Fortschreibung der Bestellungen
+        CheckOrderMessage: Prüfung der Bestellungen
+        RunCommandMessage: Geplanter Befehl

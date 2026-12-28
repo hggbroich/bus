@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use DH\Auditor\Provider\Doctrine\Auditing\Annotation\Auditable;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
@@ -12,6 +13,7 @@ use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Serializer\Attribute\Ignore;
 use Symfony\Component\Validator\Constraints as Assert;
 
+#[Auditable]
 #[ORM\Entity]
 #[UniqueEntity(fields: ['priority'])]
 #[UniqueEntity(fields: ['defaultExternalId'])]

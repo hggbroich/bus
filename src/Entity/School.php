@@ -2,12 +2,14 @@
 
 namespace App\Entity;
 
+use DH\Auditor\Provider\Doctrine\Auditing\Annotation\Auditable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Ramsey\Uuid\Uuid;
 use Stringable;
 use Symfony\Component\Validator\Constraints as Assert;
 
+#[Auditable]
 #[ORM\Entity]
 class School implements Stringable {
 

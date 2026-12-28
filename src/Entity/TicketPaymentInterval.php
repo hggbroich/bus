@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use DH\Auditor\Provider\Doctrine\Auditing\Annotation\Auditable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Override;
@@ -9,6 +10,7 @@ use Stringable;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
 
+#[Auditable]
 #[ORM\Entity]
 #[UniqueEntity(fields: ['ticket', 'paymentInterval'])]
 #[ORM\UniqueConstraint(fields: ['ticket', 'paymentInterval'])]

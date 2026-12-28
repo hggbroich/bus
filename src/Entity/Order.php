@@ -5,6 +5,8 @@ namespace App\Entity;
 use App\Doctrine\Encryption\Attribute\Encrypt;
 use App\Doctrine\Encryption\Preview\IbanPreviewGenerator;
 use DateTime;
+use DH\Auditor\Provider\Doctrine\Auditing\Annotation\Auditable;
+use DH\Auditor\Provider\Doctrine\Auditing\Annotation\Ignore as AuditIgnore;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
@@ -15,10 +17,13 @@ use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use App\Validator as CustomAssert;
+use Override;
+use Stringable;
 
+#[Auditable]
 #[ORM\Entity]
 #[ORM\Table(name: '`order`')]
-class Order {
+class Order implements Stringable {
 
     use IdTrait;
     use UuidTrait;
@@ -92,9 +97,14 @@ class Order {
     #[Assert\NotBlank(groups: ['iban'])]
     #[Assert\Iban(groups: ['iban'])]
     #[Ignore]
+    #[AuditIgnore]
     private string $iban;
 
+    /**
+     * Neither the IBAN nor its preview are recorded, as the log is kept unencrypted.
+     */
     #[ORM\Column(type: Types::TEXT)]
+    #[AuditIgnore]
     private string $encryptedIban;
 
     #[Ignore]
@@ -529,5 +539,13 @@ class Order {
     public function setLastCheckedAt(?DateTime $lastCheckedAt): Order {
         $this->lastCheckedAt = $lastCheckedAt;
         return $this;
+    }
+
+    /**
+     * Names the order in the audit log, whose entry of a deleted order keeps nothing else.
+     */
+    #[Override]
+    public function __toString(): string {
+        return sprintf('%s, %s', $this->lastname ?? '', $this->firstname ?? '');
     }
 }

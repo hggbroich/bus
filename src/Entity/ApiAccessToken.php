@@ -2,12 +2,15 @@
 
 namespace App\Entity;
 
+use DH\Auditor\Provider\Doctrine\Auditing\Annotation\Auditable;
+use DH\Auditor\Provider\Doctrine\Auditing\Annotation\Ignore;
 use Doctrine\ORM\Mapping as ORM;
 use Ramsey\Uuid\Uuid;
 use SensitiveParameter;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
 
+#[Auditable]
 #[ORM\Entity]
 #[UniqueEntity(fields: ['accessTokenHash'])]
 class ApiAccessToken {
@@ -24,6 +27,7 @@ class ApiAccessToken {
      * plain hash suffices.
      */
     #[ORM\Column(type: 'string', length: 64, unique: true)]
+    #[Ignore]
     private string $accessTokenHash;
 
     /**
