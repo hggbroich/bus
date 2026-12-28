@@ -7,7 +7,12 @@ use App\Profile\ProfileCompleteChecker;
 use App\Settings\ProfileSettings;
 use App\Tests\Functional\FunctionalTestCase;
 use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\LockWaitTimeoutException;
+use Doctrine\ORM\Events;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\DomCrawler\Form;
 
 class UpdateProfileTest extends FunctionalTestCase {
 
@@ -78,6 +83,72 @@ class UpdateProfileTest extends FunctionalTestCase {
         $student = $this->findStudent('90001');
         $this->assertSame([ 5.1, 5.1 ], [ $student->getDistanceToSchool(), $student->getConfirmedDistanceToSchool() ]);
         $this->assertSame([ 3.5, 0.0 ], [ $student->getDistanceToPublicSchool(), $student->getConfirmedDistanceToPublicSchool() ]);
+    }
+
+    /**
+     * Parents may have the form open while the school changes the student. Saving it must not undo the change.
+     */
+    public function testOutdatedFormIsNotSaved(): void {
+        $form = $this->openForm();
+        $this->em()->getConnection()->executeStatement('UPDATE student SET stop_id = NULL, distance_to_school = 7.1, confirmed_distance_to_school = 7.1 WHERE external_id = \'90001\'');
+        $before = $this->fetchStudentRow();
+
+        $this->client->submit($form);
+
+        self::assertResponseRedirects(sprintf('/profile/%s', $this->findStudent('90001')->getUuid()));
+        $this->assertSame($before, $this->fetchStudentRow());
+        $crawler = $this->client->followRedirect();
+        self::assertSelectorTextContains('body', 'Ihre Eingaben wurden nicht gespeichert.');
+        $this->assertSame('7,1', $crawler->filter('input[name="student[distanceToSchool]"]')->attr('value'));
+    }
+
+    /**
+     * The school cannot change the student between the comparison of the checksum and saving.
+     */
+    public function testStudentIsLockedWhileParentsSave(): void {
+        $form = $this->openForm();
+        $listener = new class($this->connectAsSchool()) {
+
+            public bool|null $isLocked = null;
+
+            public function __construct(private readonly Connection $school) { }
+
+            public function onFlush(): void {
+                try {
+                    $this->school->executeStatement('UPDATE student SET stop_id = NULL WHERE external_id = \'90001\'');
+                    $this->isLocked = false;
+                } catch(LockWaitTimeoutException) {
+                    $this->isLocked ??= true;
+                }
+            }
+        };
+        $this->em()->getEventManager()->addEventListener(Events::onFlush, $listener);
+
+        $this->client->submit($form);
+
+        self::assertResponseRedirects('/profile');
+        $this->assertTrue($listener->isLocked);
+        $this->assertSame(3.4, (float)$this->fetchStudentRow()['distance_to_school']);
+    }
+
+    /**
+     * Parents may try again if the school saves a change of the student at the same moment.
+     */
+    public function testParentsLearnThatStudentIsLocked(): void {
+        $form = $this->openForm();
+        $before = $this->fetchStudentRow();
+        $school = $this->connectAsSchool();
+        $school->beginTransaction();
+        $school->executeStatement('UPDATE student SET stop_id = NULL WHERE external_id = \'90001\'');
+        $this->em()->getConnection()->executeStatement('SET SESSION innodb_lock_wait_timeout = 1');
+
+        $this->client->submit($form);
+        $school->rollBack();
+
+        self::assertResponseRedirects(sprintf('/profile/%s', $before['uuid']));
+        $this->assertSame($before, $this->fetchStudentRow());
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('body', 'Bitte versuchen Sie es gleich noch einmal.');
     }
 
     public function testConfirmedDistanceIsResetIfParentsChangePublicSchool(): void {
@@ -154,5 +225,25 @@ class UpdateProfileTest extends FunctionalTestCase {
 
         $schools = $crawler->filter('select[name="student[publicSchool]"] option[value!=""]')->each(fn($option) => $option->attr('value'));
         $this->assertSame([ (string)$withoutSchoolForm->getId(), (string)$this->findStudent('90001')->getPublicSchool()->getId() ], $schools);
+    }
+
+    private function openForm(): Form {
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/profile/%s', $this->findStudent('90001')->getUuid()));
+        $this->em()->clear();
+        $this->client->disableReboot(); // keeps the connection and its listeners
+
+        return $crawler->filter('form[name="student"]')->form([ 'student[distanceToSchool]' => '3,4' ]);
+    }
+
+    private function connectAsSchool(): Connection {
+        $connection = DriverManager::getConnection($this->em()->getConnection()->getParams());
+        $connection->executeStatement('SET SESSION innodb_lock_wait_timeout = 1');
+
+        return $connection;
+    }
+
+    private function fetchStudentRow(): array {
+        return $this->em()->getConnection()->fetchAssociative('SELECT * FROM student WHERE external_id = \'90001\'');
     }
 }

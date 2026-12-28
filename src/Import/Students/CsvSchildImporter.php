@@ -99,16 +99,7 @@ readonly class CsvSchildImporter {
     }
 
     private function getStatus(?int $status): string {
-        return match ($status) {
-            0 => 'Neuaufnahme',
-            1 => 'Warteliste',
-            2 => 'Aktive',
-            3 => 'Beurlaubt',
-            6 => 'Externe',
-            8 => 'Abitur',
-            9 => 'Abgänger',
-            default => 'Unbekannt',
-        };
+        return StudentStatus::Names[$status ?? -1] ?? StudentStatus::Unknown;
     }
 
     private function getGender(string $gender, ImportRequest $request): Gender {

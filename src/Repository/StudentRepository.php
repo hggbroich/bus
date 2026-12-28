@@ -5,6 +5,8 @@ namespace App\Repository;
 use App\Entity\Order;
 use App\Entity\Student;
 use App\Entity\StudentSibling;
+use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\Query;
 use Override;
 
 class StudentRepository extends AbstractTransactionalRepository implements StudentRepositoryInterface {
@@ -80,5 +82,23 @@ class StudentRepository extends AbstractTransactionalRepository implements Stude
             ->getSingleColumnResult();
 
         return array_map(intval(...), array_values(array_unique([...$students, ...$siblings])));
+    }
+
+    #[Override]
+    public function findOneByEmail(string $email): ?Student {
+        return $this->em->getRepository(Student::class)->findOneBy(['email' => $email]);
+    }
+
+    #[Override]
+    public function findOneByExternalIdForUpdate(string $externalId): ?Student {
+        return $this->em->createQueryBuilder()
+            ->select('s')
+            ->from(Student::class, 's')
+            ->where('s.externalId = :externalId')
+            ->setParameter('externalId', $externalId)
+            ->getQuery()
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->setHint(Query::HINT_REFRESH, true)
+            ->getOneOrNullResult();
     }
 }

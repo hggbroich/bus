@@ -28,23 +28,28 @@ class Student implements Stringable {
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank]
+    #[Assert\Length(max: 255)]
     private string $status;
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank]
+    #[Assert\Length(max: 255)]
     private string $firstname;
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank]
+    #[Assert\Length(max: 255)]
     private string $lastname;
 
     #[ORM\Column(type: Types::STRING, unique: true)]
     #[Assert\NotBlank(allowNull: true)]
     #[Assert\Email]
+    #[Assert\Length(max: 255)]
     private ?string $email = null;
 
     #[ORM\Column(type: Types::STRING, nullable: true)]
     #[Assert\NotBlank(allowNull: true)]
+    #[Assert\Length(max: 255)]
     private ?string $grade = null;
 
     #[ORM\Column(type: Types::DATE_MUTABLE)]
@@ -56,17 +61,21 @@ class Student implements Stringable {
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank(allowNull: true)]
+    #[Assert\Length(max: 255)]
     private ?string $street = null;
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank(allowNull: true)]
+    #[Assert\Length(max: 255)]
     private ?string $houseNumber = null;
 
     #[ORM\Column(type: Types::INTEGER, nullable: true)]
+    #[Assert\Range(min: 0, max: 2147483647)]
     private ?int $plz = null;
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank(allowNull: true)]
+    #[Assert\Length(max: 255)]
     private ?string $city = null;
 
     #[ORM\Column(type: Types::DATE_MUTABLE)]
@@ -76,6 +85,7 @@ class Student implements Stringable {
     private ?DateTime $leaveDate = null;
 
     #[ORM\Column(type: Types::STRING, nullable: true)]
+    #[Assert\Length(max: 255)]
     private ?string $busCompanyCustomerId = null;
 
     #[ORM\ManyToOne(targetEntity: PaymentInterval::class)]

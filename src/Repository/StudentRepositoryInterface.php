@@ -40,4 +40,12 @@ interface StudentRepositoryInterface extends TransactionalRepositoryInterface {
     public function persist(Student $student): void;
 
     public function remove(Student $student): void;
+
+    /**
+     * Locks the student until the transaction ends and reloads it, so nobody changes it in between. Needs an open
+     * transaction.
+     */
+    public function findOneByExternalIdForUpdate(string $externalId): ?Student;
+
+    public function findOneByEmail(string $email): ?Student;
 }
