@@ -79,6 +79,7 @@ class OrderPagesTest extends FunctionalTestCase {
      * Showing orders checks them, but must not change them.
      */
     public function testListDoesNotChangeOrders(): void {
+        $this->setCheckWindow('-2 years');
         $id = $this->createOrder(createdAt: '-1 year')->getId();
         $this->assignOtherTicketAndFareLevel($id);
         $row = $this->fetchOrderRow($id);

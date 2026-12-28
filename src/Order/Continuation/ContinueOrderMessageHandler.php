@@ -7,6 +7,7 @@ use App\Entity\Student;
 use App\Entity\StudentSibling;
 use App\Entity\User;
 use App\Order\OrderFiller;
+use App\Order\OrderWindow;
 use App\Repository\OrderRepositoryInterface;
 use App\Repository\UserRepositoryInterface;
 use App\Security\Voter\OrderVoter;
@@ -27,6 +28,8 @@ readonly class ContinueOrderMessageHandler {
         private OrderRepositoryInterface $orderRepository,
         private UserRepositoryInterface $userRepository,
         private AccessDecisionManagerInterface $accessDecisionManager,
+        private ContinuationChecker $checker,
+        private OrderWindow $orderWindow,
         private OrderSettings $orderSettings,
         private OrderFiller $orderFiller,
         private LoggerInterface $logger,
@@ -65,30 +68,20 @@ readonly class ContinueOrderMessageHandler {
             return;
         }
 
-        // Parents who deleted the order of an earlier run do not want it back.
-        if($oldOrder->getContinuedAt() !== null) {
-            return;
-        }
-
+        $user = $this->userRepository->findOneByUsername($oldOrder->getCreatedBy());
         $existingOrder = $this->orderRepository->findForStudentInSchoolYear($oldOrder->getStudent(), $message->schoolYear);
+        $state = $this->checker->check($oldOrder, $user, $existingOrder, $message->ignoreGrades)->state;
 
         // Parents may delete an order they placed themselves as well, so the old order is done with.
-        if($existingOrder !== null) {
+        if($state === ContinuationState::Ordered && $oldOrder->getContinuedAt() === null) {
             $this->orderRepository->markAsContinued($oldOrder, DateTime::createFromImmutable($this->clock->now()));
+        }
+
+        if($state !== ContinuationState::Possible || !$this->orderWindow->isOpen()) {
             return;
         }
 
-        if($this->isIgnored($oldOrder->getStudent(), $message)) {
-            return;
-        }
-
-        $user = $this->userRepository->findOneByUsername($oldOrder->getCreatedBy());
-
-        if($user === null || !$this->canBeContinuedBy($user, $oldOrder)) { // The user is no longer available or must not order for the student
-            return;
-        }
-
-        $isPlacedByParents = !$oldOrder->isPlacedThroughApi() && $user->getAssociatedStudents()->contains($oldOrder->getStudent());
+        $isPlacedByParents = $this->checker->isPlacedByParents($oldOrder, $user);
 
         $newOrder = new Order();
         $newOrder->setStudent($oldOrder->getStudent());
@@ -131,7 +124,7 @@ readonly class ContinueOrderMessageHandler {
             $newOrder->removeSibling($item);
         }
 
-        $newOrder->setCreatedBy($user->getUserIdentifier());
+        $newOrder->setCreatedBy($user?->getUserIdentifier() ?? $oldOrder->getCreatedBy());
         $newOrder->takeOriginFrom($oldOrder);
         // Both orders are stored at once, so a failed run leaves the old order to be continued again.
         $this->orderRepository->markAsContinued($oldOrder, DateTime::createFromImmutable($this->clock->now()));
@@ -161,32 +154,32 @@ readonly class ContinueOrderMessageHandler {
         }
     }
 
-    private function isIgnored(Student $student, ContinueOrderMessage $message): bool {
-        return $student->getGrade() !== null && in_array($student->getGrade(), $message->ignoreGrades);
-    }
-
     /**
-     * The continuation places no order for an ignored grade, nor from an order it is done with, as the parents deleted
-     * the one placed before. The previous order of a sibling may belong to another account, such as the school office.
+     * The continuation places no order for an ignored grade or without a fare level, nor from an order the school
+     * excluded, nor from an order it is done with, as the parents deleted the one placed before. The previous order of a
+     * sibling may belong to another account, such as the school office.
      */
-    private function canGetOrder(User $user, Student $student, ContinueOrderMessage $message): bool {
+    private function canGetOrder(User|null $user, Student $student, ContinueOrderMessage $message): bool {
         $oldOrder = $this->orderRepository->findForStudentInSchoolYear($student, $message->schoolYear - 1);
 
-        if($this->isIgnored($student, $message) || $oldOrder?->getContinuedAt() !== null) {
+        if($this->checker->isGradeExcluded($student, $message->ignoreGrades)
+            || !$this->checker->hasFareLevel($student)
+            || $oldOrder?->getContinuedAt() !== null
+            || $oldOrder?->isExcludedFromContinuation() === true) {
             return false;
         }
 
-        if($this->accessDecisionManager->decide($this->createToken($user), [ OrderVoter::PLACE ], $student) === true) {
+        if($user !== null && $this->accessDecisionManager->decide($this->createToken($user), [ OrderVoter::PLACE ], $student) === true) {
             return true;
         }
 
-        $owner = $oldOrder === null ? null : $this->userRepository->findOneByUsername($oldOrder->getCreatedBy());
+        if($oldOrder === null) {
+            return false;
+        }
 
-        return $owner !== null && $this->canBeContinuedBy($owner, $oldOrder);
-    }
+        $owner = $this->userRepository->findOneByUsername($oldOrder->getCreatedBy());
 
-    private function canBeContinuedBy(User $user, Order $oldOrder): bool {
-        return $this->accessDecisionManager->decide($this->createToken($user), [ OrderVoter::CONTINUE ], $oldOrder) === true;
+        return $this->checker->check($oldOrder, $owner, null, $message->ignoreGrades)->state === ContinuationState::Possible;
     }
 
     private function createToken(User $user): TokenInterface {

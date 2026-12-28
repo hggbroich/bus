@@ -43,7 +43,7 @@ readonly class OrderChanger {
 
     private const array DateFields = [ 'birthday', 'depositorBirthday' ];
 
-    private const array PlainFields = [ 'plz', 'confirmedDistanceToSchool', 'confirmedDistanceToPublicSchool', 'depositorPlz' ];
+    private const array PlainFields = [ 'excludedFromContinuation', 'plz', 'confirmedDistanceToSchool', 'confirmedDistanceToPublicSchool', 'depositorPlz' ];
 
     private const array DependentFields = [
         'depositorCountry' => 'depositorPlz',

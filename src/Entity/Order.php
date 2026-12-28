@@ -238,6 +238,12 @@ class Order implements Stringable {
     private string|null $createdVia = null;
 
     /**
+     * The school may know that a student does not need a ticket next year. The new order does not take this over.
+     */
+    #[ORM\Column(type: Types::BOOLEAN, options: [ 'default' => false ])]
+    private bool $excludedFromContinuation = false;
+
+    /**
      * Not stored, as it only tells the new order of a continuation from an order placed by someone.
      */
     #[Ignore]
@@ -699,6 +705,23 @@ class Order implements Stringable {
     #[Ignore]
     public function isPlacedThroughApi(): bool {
         return $this->createdVia === AuditSecurityProvider::Api;
+    }
+
+    /**
+     * Only the school has access to the API and the admin area. The origin of older orders is unknown.
+     */
+    #[Ignore]
+    public function isPlacedBySchool(): bool {
+        return $this->isPlacedThroughApi() || $this->createdVia === AuditSecurityProvider::Admin;
+    }
+
+    public function isExcludedFromContinuation(): bool {
+        return $this->excludedFromContinuation;
+    }
+
+    public function setExcludedFromContinuation(bool $excludedFromContinuation): Order {
+        $this->excludedFromContinuation = $excludedFromContinuation;
+        return $this;
     }
 
     /**

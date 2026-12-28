@@ -20,6 +20,7 @@ readonly class Checksum {
 
         return $this->hash([
             'schoolYear' => $order->getSchoolYear(),
+            'excludedFromContinuation' => $order->isExcludedFromContinuation(),
             'firstname' => $order->getFirstname(),
             'lastname' => $order->getLastname(),
             'birthday' => $this->date($order->getBirthday()),

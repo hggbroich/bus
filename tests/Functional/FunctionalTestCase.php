@@ -300,6 +300,14 @@ abstract class FunctionalTestCase extends WebTestCase {
         $this->em()->clear();
     }
 
+    protected function setCheckWindow(string|null $start = '-1 day', string|null $end = '+1 day'): void {
+        $settingsManager = self::getContainer()->get(SettingsManagerInterface::class);
+        $orderSettings = $settingsManager->get(OrderSettings::class);
+        $orderSettings->checkWindowStart = $start === null ? null : new DateTime($start);
+        $orderSettings->checkWindowEnd = $end === null ? null : new DateTime($end);
+        $settingsManager->save($orderSettings);
+    }
+
     /**
      * The result of a check is stored, but it is no change of the order.
      */

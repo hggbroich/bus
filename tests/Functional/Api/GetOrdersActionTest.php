@@ -110,6 +110,7 @@ class GetOrdersActionTest extends ApiTestCase {
                 'createdAt' => $this->expectedDate('2026-09-01 10:11:12'),
                 'createdBy' => 'eltern@example.com',
                 'createdVia' => AuditSecurityProvider::Console,
+                'excludedFromContinuation' => false,
                 'updatedAt' => $this->expectedDate($this->fetchOrderRow($id)['updated_at']),
                 'updatedBy' => null,
                 'checksum' => $this->checksum($order)

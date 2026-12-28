@@ -19,12 +19,15 @@ use App\Form\ChooseStudentForOrderType;
 use App\Form\DistanceType;
 use App\Form\Type\IbanType;
 use App\Order\Check\OrderChecker;
+use App\Order\Continuation\ContinuationOverview;
+use App\Order\Continuation\ContinuationQueue;
 use App\Order\Continuation\ContinueOrderManager;
 use App\Order\Continuation\ContinueOrdersRequest;
 use App\Order\Continuation\ContinueOrdersType;
 use App\Order\CurrentSchoolYear;
 use App\Order\MissingSiblingFinder;
 use App\Order\OrderFiller;
+use App\Order\OrderWindow;
 use App\Order\SiblingOrderUpdater;
 use App\Order\StudentDifferenceFinder;
 use App\Repository\OrderRepositoryInterface;
@@ -58,6 +61,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\Validator\Constraints\Callback;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
@@ -178,6 +182,10 @@ class OrderCrudController extends AbstractCrudController
             ->linkToCrudAction('continueOrders')
             ->createAsGlobalAction();
 
+        $showContinuationAction = Action::new('continuation', 'Stand der Fortschreibung anzeigen')
+            ->linkToCrudAction('showContinuation')
+            ->createAsGlobalAction();
+
         $createAction = Action::new('create', 'Erstellen')
             ->linkToCrudAction('createOrder')
             ->asPrimaryAction()
@@ -192,6 +200,7 @@ class OrderCrudController extends AbstractCrudController
             ->add(Crud::PAGE_INDEX, $showInvalidAction)
             ->add(Crud::PAGE_INDEX, $showDifferencesAction)
             ->add(Crud::PAGE_INDEX, $continueAction)
+            ->add(Crud::PAGE_INDEX, $showContinuationAction)
             ->add(Crud::PAGE_INDEX, Action::DETAIL)
             ->remove(Crud::PAGE_INDEX, Action::NEW)
             ->remove(Crud::PAGE_NEW, Action::SAVE_AND_ADD_ANOTHER);
@@ -206,6 +215,7 @@ class OrderCrudController extends AbstractCrudController
 
         $violations = $this->orderChecker->check($order);
         $responseParameters->set('violations', $violations);
+        $responseParameters->set('isCheckResultKept', $order->isIncorrect() && !$this->orderChecker->isInCheckWindow($order));
         $responseParameters->set('differences', $this->studentDifferenceFinder->find($order));
 
         return $responseParameters;
@@ -232,6 +242,12 @@ class OrderCrudController extends AbstractCrudController
             IntegerField::new('schoolYear', 'Schuljahr')
                 ->setHelp('Anzugeben ist das erste Jahr, also 2026 für das Schuljahr 2026/27.')
                 ->formatValue(fn(int|null $schoolYear): string|null => $schoolYear === null ? null : $this->schoolYearFormatter->format($schoolYear)),
+
+            FormField::addColumn(6),
+            BooleanField::new('excludedFromContinuation', 'Nicht fortschreiben')
+                ->setHelp('Für das folgende Schuljahr entsteht aus dieser Bestellung keine neue.')
+                ->renderAsSwitch(false)
+                ->hideOnIndex(),
 
             FormField::addColumn(6),
             TextField::new('firstname', 'Vorname'),
@@ -579,6 +595,27 @@ class OrderCrudController extends AbstractCrudController
             'schoolYear' => $continueRequest->schoolYear,
             'header' => 'Bestellungen fortführen',
             'action' => 'Weiter'
+        ]);
+    }
+
+    #[AdminRoute('/continuation')]
+    public function showContinuation(
+        ContinuationOverview $overview,
+        ContinuationQueue $queue,
+        OrderWindow $orderWindow,
+        #[MapQueryParameter] string $excludeGrades = ''
+    ): Response {
+        $schoolYear = $this->orderSettings->schoolYear;
+        $grades = array_values(array_filter(array_map(trim(...), explode(',', $excludeGrades)), fn(string $grade): bool => $grade !== ''));
+
+        return $this->render('admin/pages/orders/continuation.html.twig', [
+            'schoolYear' => $schoolYear,
+            'isWindowOpen' => $orderWindow->isOpen(),
+            'waiting' => $schoolYear === null ? 0 : $queue->countWaiting($schoolYear),
+            'failed' => $schoolYear === null ? 0 : $queue->countFailed($schoolYear),
+            'rows' => $schoolYear === null ? [ ] : $overview->create($schoolYear, $grades),
+            'excludeGrades' => implode(', ', $grades),
+            'header' => 'Stand der Fortschreibung'
         ]);
     }
 

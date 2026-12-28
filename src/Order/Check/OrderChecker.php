@@ -23,6 +23,10 @@ readonly class OrderChecker {
     ) {
     }
 
+    /**
+     * The result is stored only inside the check window. An order waiting for its check may be outside once the school
+     * changes the window, and an order found incorrect would then count as correct and be exported.
+     */
     public function check(Order $order, bool $markOrdersIncorrect = true): ViolationList {
         $violations = [];
 
@@ -33,7 +37,7 @@ readonly class OrderChecker {
             );
         }
 
-        if($markOrdersIncorrect === true) {
+        if($markOrdersIncorrect === true && $this->isInCheckWindow($order)) {
             $this->orderRepository->updateCheckResult($order, count($violations) > 0, $this->dateHelper->getNow());
         }
 

@@ -1,0 +1,56 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+
+{% block page_title %}{{ header }}{% endblock %}
+{% block content_title %}{{ header }}{% endblock %}
+
+{% block main %}
+    {% if schoolYear is null %}
+        <div class="alert alert-warning">Bitte zuerst das Bestellschuljahr in den Einstellungen festlegen.</div>
+    {% else %}
+        {% set remaining = rows|filter(row => row.result.state.value != 'ordered') %}
+
+        {% if not isWindowOpen %}
+            <div class="alert alert-warning">Das Bestellungsfenster ist geschlossen. Solange entsteht keine neue Bestellung.</div>
+        {% endif %}
+        {% if waiting > 0 %}
+            <div class="alert alert-info">Die Fortschreibung läuft noch. {{ waiting }} Bestellungen sind noch nicht geprüft.</div>
+        {% endif %}
+        {% if failed > 0 %}
+            <div class="alert alert-danger">Bei {{ failed }} Bestellungen gab es einen Fehler. Administratoren finden ihn bei den Hintergrundaufgaben.</div>
+        {% endif %}
+
+        <p>{{ rows|length - remaining|length }} von {{ rows|length }} Schülern mit einer Bestellung für {{ (schoolYear - 1)|school_year }} haben schon eine für {{ schoolYear|school_year }}. Hier stehen die übrigen.</p>
+
+        <form method="get" class="mb-3">
+            <label for="exclude-grades" class="form-label">Ignorierte Klassen</label>
+            <div class="input-group">
+                <input type="text" class="form-control" id="exclude-grades" name="excludeGrades" value="{{ excludeGrades }}">
+                <button type="submit" class="btn btn-secondary">Anzeigen</button>
+            </div>
+            <div class="form-text">Mehrere mit Komma trennen. Das Portal merkt sich nicht, welche Klassen beim Start ignoriert wurden.</div>
+        </form>
+
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Bisherige Bestellung</th>
+                    <th>Stand</th>
+                    <th>Grund</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in remaining %}
+                    <tr>
+                        <td><a href="{{ path('admin_order_edit', { entityId: row.previousOrder.id }) }}">{{ row.previousOrder.lastname }}, {{ row.previousOrder.firstname }}</a></td>
+                        <td>{{ ('orders.continuation.states.' ~ row.result.state.value)|trans }}</td>
+                        <td>{{ row.result.reasons|map(reason => reason.messageKey|trans(reason.messageParameters))|join(' ') }}</td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="3">Keine Bestellung ist übrig.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+{% endblock %}

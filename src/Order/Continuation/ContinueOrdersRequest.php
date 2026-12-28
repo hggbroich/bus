@@ -24,4 +24,11 @@ class ContinueOrdersRequest {
      */
     #[Assert\EqualTo(propertyPath: 'schoolYear', message: 'Das Bestellschuljahr wurde inzwischen geändert. Bitte die Seite neu aufrufen.')]
     public int|null $shownSchoolYear = null;
+
+    /**
+     * Without a list, all orders of the previous school year are continued.
+     *
+     * @var int[]|null
+     */
+    public array|null $orderIds = null;
 }

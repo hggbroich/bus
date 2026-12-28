@@ -13,7 +13,9 @@ class GetFunctionsActionTest extends CreateApiTestCase {
         'deleteStudents' => [ 'DELETE', '/api/students/by-external-id/0' ],
         'createFareLevels' => [ 'POST', '/api/fare-levels' ],
         'createOrders' => [ 'POST', '/api/orders' ],
-        'deleteOrders' => [ 'DELETE', '/api/orders/0' ]
+        'deleteOrders' => [ 'DELETE', '/api/orders/0' ],
+        'startContinuation' => [ 'POST', '/api/continuations' ],
+        'startOrderCheck' => [ 'POST', '/api/order-checks' ]
     ];
 
     /**
@@ -23,7 +25,8 @@ class GetFunctionsActionTest extends CreateApiTestCase {
         $this->assertSame([
             'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
             'changeStudents', 'clearStudentEmail', 'createStudents', 'deleteStudents', 'createFareLevels', 'createOrders',
-            'deleteOrders', 'changeSchoolYearOfOrders'
+            'deleteOrders', 'changeSchoolYearOfOrders', 'excludeFromContinuation', 'readContinuation', 'startContinuation',
+            'startOrderCheck'
         ], array_keys($this->requestApi('/api/functions')));
     }
 
@@ -32,16 +35,18 @@ class GetFunctionsActionTest extends CreateApiTestCase {
      */
     public static function tokens(): iterable {
         yield 'to read' => [ self::API_TOKEN, [
-            'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck'
+            'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck',
+            'readContinuation'
         ] ];
         yield 'to write' => [ self::WRITE_TOKEN, [
             'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
-            'changeStudents', 'clearStudentEmail'
+            'changeStudents', 'clearStudentEmail', 'excludeFromContinuation', 'readContinuation', 'startOrderCheck'
         ] ];
         yield 'to create and delete' => [ self::CREATE_TOKEN, [
             'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
             'changeStudents', 'clearStudentEmail', 'createStudents', 'deleteStudents', 'createFareLevels', 'createOrders',
-            'deleteOrders', 'changeSchoolYearOfOrders'
+            'deleteOrders', 'changeSchoolYearOfOrders', 'excludeFromContinuation', 'readContinuation', 'startContinuation',
+            'startOrderCheck'
         ] ];
     }
 

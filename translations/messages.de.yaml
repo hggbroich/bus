@@ -275,6 +275,7 @@ orders:
             own_school_distance: Distanz (%school%)
 
     checks:
+        result_kept: 'Diese Bestellung gilt weiter als fehlerhaft und fehlt deshalb im Export. Sie liegt außerhalb des Überprüfungs-Zeitfensters und wird nicht mehr geprüft. Nach einer Korrektur bitte das Zeitfenster in den Einstellungen erweitern und die Bestellungen erneut prüfen.'
         foreign_siblings:
             message: 'Die Angaben zu Geschwistern (an fremder Schule) stimmen nicht überein.'
         siblings_incomplete:
@@ -283,6 +284,20 @@ orders:
             message: 'Bei der Bestellung des Geschwisterkindes wurde das andere Kind nicht unter den Geschwistern aufgelistet.'
         public_school_no_gymnasium:
             message: 'Die nächste öffentliche Schule in der Bestellung ist kein öffentliches Gymnasium. Das Sekretariat muss sie in der Bestellung ändern. Eine Änderung im Profil genügt nicht.'
+
+    continuation:
+        states:
+            done: neue Bestellung wurde gelöscht
+            excluded: ausgenommen
+            impossible: nicht möglich
+            possible: möglich
+        reasons:
+            account_missing: Das Konto, mit dem die Bestellung aufgegeben wurde, gibt es nicht mehr.
+            not_assigned: Das Kind ist dem Konto, mit dem die Bestellung aufgegeben wurde, nicht mehr zugeordnet.
+            order_excluded: Das Sekretariat hat diese Bestellung von der Fortschreibung ausgenommen.
+            grade_excluded: 'Die Klasse %grade% wird nicht fortgeschrieben.'
+            public_school_no_gymnasium: Die nächste öffentliche Schule ist kein öffentliches Gymnasium.
+            no_fare_level: 'Für den Ort %city% gibt es keine Preisstufe.'
 
     requirements:
         checks:

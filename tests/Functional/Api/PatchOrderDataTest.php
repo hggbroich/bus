@@ -47,6 +47,18 @@ class PatchOrderDataTest extends WriteApiTestCase {
         );
     }
 
+    public function testOrderIsExcludedFromContinuation(): void {
+        $id = $this->createOrder()->getId();
+        $checksum = $this->readChecksum();
+
+        $this->patch($id, [ 'checksum' => $checksum, 'excludedFromContinuation' => true ]);
+
+        self::assertResponseStatusCodeSame(200);
+        $this->assertTrue($this->responseJson()['excludedFromContinuation']);
+        $this->assertSame(1, $this->fetchOrderRow($id)['excluded_from_continuation']);
+        $this->assertNotSame($checksum, $this->readChecksum());
+    }
+
     /**
      * Social benefits belong to the student, whom the order follows.
      */

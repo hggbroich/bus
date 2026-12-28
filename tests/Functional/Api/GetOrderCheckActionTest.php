@@ -2,10 +2,6 @@
 
 namespace App\Tests\Functional\Api;
 
-use App\Settings\OrderSettings;
-use DateTime;
-use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
-
 class GetOrderCheckActionTest extends ApiTestCase {
 
     /**
@@ -39,13 +35,5 @@ class GetOrderCheckActionTest extends ApiTestCase {
         $id = $this->createOrder()->getId();
 
         $this->assertSame([ 'orderId' => $id, 'isChecked' => false, 'violations' => [ ] ], $this->requestApi(sprintf('/api/orders/%d/check', $id)));
-    }
-
-    private function setCheckWindow(string $start, string $end): void {
-        $settingsManager = self::getContainer()->get(SettingsManagerInterface::class);
-        $orderSettings = $settingsManager->get(OrderSettings::class);
-        $orderSettings->checkWindowStart = new DateTime($start);
-        $orderSettings->checkWindowEnd = new DateTime($end);
-        $settingsManager->save();
     }
 }
