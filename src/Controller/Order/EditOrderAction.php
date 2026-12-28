@@ -34,8 +34,8 @@ class EditOrderAction extends AbstractController {
     ): Response {
         $this->denyAccessUnlessGranted(OrderVoter::EDIT, $order);
 
-        // UPDATE PROFILE DATA
-        $orderFiller->copyProfileToOrder($order, $order->getStudent());
+        // The order keeps the data of the child it was placed with, which the school may have corrected in the order
+        // itself. Changes of the profile reach the next order.
         $orderFiller->copyConfirmations($order);
 
         $previousSiblings = $siblingOrderUpdater->getSiblingsAtSchool($order);

@@ -61,6 +61,25 @@ class UpdateProfileTest extends FunctionalTestCase {
         $this->assertSame('eltern@example.com', $student->getUpdatedBy());
     }
 
+    /**
+     * The browser allows one decimal place only. A distance which is the same after rounding keeps its confirmation.
+     */
+    public function testDistancesOfParentsAreRounded(): void {
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/profile/%s', $this->findStudent('90001')->getUuid()));
+        self::assertSelectorExists('input[name="student[distanceToSchool]"][value="5,1"][pattern="[0-9]+([.,][0-9])?"][title^="Höchstens eine Stelle"]');
+
+        $this->client->submit($crawler->filter('form[name="student"]')->form([
+            'student[distanceToSchool]' => '5,14',
+            'student[distanceToPublicSchool]' => '3,46'
+        ]));
+        self::assertResponseRedirects();
+
+        $student = $this->findStudent('90001');
+        $this->assertSame([ 5.1, 5.1 ], [ $student->getDistanceToSchool(), $student->getConfirmedDistanceToSchool() ]);
+        $this->assertSame([ 3.5, 0.0 ], [ $student->getDistanceToPublicSchool(), $student->getConfirmedDistanceToPublicSchool() ]);
+    }
+
     public function testConfirmedDistanceIsResetIfParentsChangePublicSchool(): void {
         $school = new School()->setSchoolNumber(990005)->setName('Gymnasium Alsdorf')->setAddress('Schulweg 5')->setCity('Alsdorf');
         $this->em()->persist($school);

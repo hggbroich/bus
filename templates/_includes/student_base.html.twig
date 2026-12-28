@@ -1,11 +1,13 @@
+{# An order shows the data of the child it was placed with, which may differ from the profile by now. #}
 {% set violations = profileChecker(student) %}
+{% set data = data ?? student %}
 {% set showFooter = showFooter ?? true %}
 {% set showViolations = showViolations ?? false %}
 
 <div class="card">
     <div class="card-body">
         <h5 class="card-title">
-            {{ student.lastname }}, {{ student.firstname }}
+            {{ data.lastname }}, {{ data.firstname }}
             <span class="badge text-bg-primary">{{ student.grade }}</span>
 
             {% if violations.hasViolations %}
@@ -24,35 +26,37 @@
 
                 <div class="col">
                     <dt class="text-uppercase text-muted">{{ 'label.birthday'|trans }}</dt>
-                    <dd>{{ student.birthday|format_date }}</dd>
+                    <dd>{{ data.birthday|format_date }}</dd>
                 </div>
 
                 <div class="col">
                     <dt class="text-uppercase text-muted">{{ 'label.street'|trans }}</dt>
-                    <dd>{{ student.street }}</dd>
+                    <dd>{{ data.street }}</dd>
                 </div>
 
                 <div class="col">
                     <dt class="text-uppercase text-muted">{{ 'label.house_number'|trans }}</dt>
-                    <dd>{{ student.houseNumber }}</dd>
+                    <dd>{{ data.houseNumber }}</dd>
                 </div>
 
                 <div class="col">
                     <dt class="text-uppercase text-muted">{{ 'label.plz'|trans }}</dt>
-                    <dd>{{ student.plz }}</dd>
+                    <dd>{{ data.plz }}</dd>
                 </div>
 
                 <div class="col">
                     <dt class="text-uppercase text-muted">{{ 'label.city'|trans }}</dt>
-                    <dd>{{ student.city }}</dd>
+                    <dd>{{ data.city }}</dd>
                 </div>
             </div>
 
             <div class="row row-cols-xl-6 row-cols-lg-3 row-cols-md-2 row-cols-1">
                 <div class="col">
                     <dt class="text-uppercase text-muted">{{ 'orders.show.travel.customer_id'|trans }}</dt>
-                    {% if student.busCompanyCustomerId is not null %}
-                        <dd>{{ student.busCompanyCustomerId }}</dd>
+                    {# Orders of earlier school years do not get an ID assigned later, so only the profile may have it. #}
+                    {% set busCompanyCustomerId = data.busCompanyCustomerId ?? student.busCompanyCustomerId %}
+                    {% if busCompanyCustomerId is not null %}
+                        <dd>{{ busCompanyCustomerId }}</dd>
                     {% else %}
                         <dd><span class="badge text-bg-secondary">{{ 'not_set'|trans }}</span></dd>
                     {% endif %}
@@ -60,8 +64,8 @@
 
                 <div class="col">
                     <dt class="text-uppercase text-muted">{{ 'orders.show.travel.stop'|trans }}</dt>
-                    {% if student.stop is not null %}
-                        <dd>{{ student.stop.name }}</dd>
+                    {% if data.stop is not null %}
+                        <dd>{{ data.stop.name }}</dd>
                     {% else %}
                         <dd><span class="badge text-bg-secondary">{{ 'not_set'|trans }}</span></dd>
                     {% endif %}
@@ -69,8 +73,8 @@
 
                 <div class="col">
                     <dt class="text-uppercase text-muted">{{ 'orders.show.travel.public_school'|trans }}</dt>
-                    {% if student.publicSchool is not null %}
-                        <dd>{{ student.publicSchool.name }}</dd>
+                    {% if data.publicSchool is not null %}
+                        <dd>{{ data.publicSchool.name }}</dd>
                     {% else %}
                         <dd><span class="badge text-bg-secondary">{{ 'not_set'|trans }}</span></dd>
                     {% endif %}
@@ -78,12 +82,20 @@
 
                 <div class="col">
                     <dt class="text-uppercase text-muted">{{ 'orders.show.travel.public_school_distance'|trans }}</dt>
-                    <dd>{{ 'distance'|trans({'%distance%': student.confirmedDistanceToPublicSchool}) }}</dd>
+                    {% if data.confirmedDistanceToPublicSchool > 0 %}
+                        <dd>{{ 'distance'|trans({'%distance%': data.confirmedDistanceToPublicSchool}) }}</dd>
+                    {% else %}
+                        <dd><span class="badge text-bg-secondary">{{ 'not_set'|trans }}</span></dd>
+                    {% endif %}
                 </div>
 
                 <div class="col">
                     <dt class="text-uppercase text-muted">{{ 'orders.show.travel.own_school_distance'|trans({'%school%': app_settings.schoolName}) }}</dt>
-                    <dd>{{ 'distance'|trans({'%distance%': student.confirmedDistanceToSchool}) }}</dd>
+                    {% if data.confirmedDistanceToSchool > 0 %}
+                        <dd>{{ 'distance'|trans({'%distance%': data.confirmedDistanceToSchool}) }}</dd>
+                    {% else %}
+                        <dd><span class="badge text-bg-secondary">{{ 'not_set'|trans }}</span></dd>
+                    {% endif %}
                 </div>
             </div>
         </div>

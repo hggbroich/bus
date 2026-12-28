@@ -42,9 +42,9 @@ readonly class BirthdayAndAgeAssignmentStrategy extends BirthdayAssignmentStrate
 
         $siblings = [
             new Sibling(
-                $order->getStudent()->getFirstname(),
-                $order->getStudent()->getLastname(),
-                $order->getStudent()->getBirthday(),
+                $order->getFirstname(),
+                $order->getLastname(),
+                $order->getBirthday(),
                 $order->getStudent()
             )
         ];

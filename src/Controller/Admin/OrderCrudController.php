@@ -16,13 +16,17 @@ use App\Export\OrderBezReg\ExportRequest as BezRegExportRequest;
 use App\Export\OrderBezReg\ExportRequestType as BezRegExportRequestType;
 use App\FareLevel\FareLevelSetter;
 use App\Form\ChooseStudentForOrderType;
+use App\Form\DistanceType;
 use App\Form\Type\IbanType;
 use App\Order\Check\OrderChecker;
 use App\Order\Continuation\ContinueOrderManager;
 use App\Order\Continuation\ContinueOrdersRequest;
 use App\Order\Continuation\ContinueOrdersType;
+use App\Order\CurrentSchoolYear;
 use App\Order\OrderFiller;
 use App\Order\SiblingOrderUpdater;
+use App\Order\StudentDifferenceFinder;
+use App\Repository\OrderRepositoryInterface;
 use App\Repository\StudentRepositoryInterface;
 use App\Settings\OrderSettings;
 use App\UI\SchoolYearFormatter;
@@ -43,6 +47,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\EmailField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\NumberField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 use Override;
@@ -61,6 +66,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 class OrderCrudController extends AbstractCrudController
 {
 
+    private const string OnlyThisOrderHelp = 'Gilt nur für diese Bestellung. Für künftige Bestellungen bitte auch beim Schüler ändern.';
+
     public function __construct(
         private readonly AdminUrlGenerator $urlGenerator,
         private readonly OrderChecker $orderChecker,
@@ -71,7 +78,8 @@ class OrderCrudController extends AbstractCrudController
         private readonly OrderSettings $orderSettings,
         private readonly SchoolYearFormatter $schoolYearFormatter,
         private readonly TranslatorInterface $translator,
-        private readonly SiblingOrderUpdater $siblingOrderUpdater
+        private readonly SiblingOrderUpdater $siblingOrderUpdater,
+        private readonly StudentDifferenceFinder $studentDifferenceFinder
     ) {
 
     }
@@ -160,6 +168,10 @@ class OrderCrudController extends AbstractCrudController
             ->linkToCrudAction('showIncorrect')
             ->createAsGlobalAction();
 
+        $showDifferencesAction = Action::new('differences', 'Abweichungen vom Schüler anzeigen', 'fas fa-not-equal')
+            ->linkToCrudAction('showDifferences')
+            ->createAsGlobalAction();
+
         $continueAction = Action::new('continue', 'Bestellungen fortschreiben')
             ->linkToCrudAction('continueOrders')
             ->createAsGlobalAction();
@@ -176,6 +188,7 @@ class OrderCrudController extends AbstractCrudController
             ->add(Crud::PAGE_INDEX, $exportBezRegAction)
             ->add(Crud::PAGE_INDEX, $checkAction)
             ->add(Crud::PAGE_INDEX, $showInvalidAction)
+            ->add(Crud::PAGE_INDEX, $showDifferencesAction)
             ->add(Crud::PAGE_INDEX, $continueAction)
             ->add(Crud::PAGE_INDEX, Action::DETAIL)
             ->remove(Crud::PAGE_INDEX, Action::NEW)
@@ -191,6 +204,7 @@ class OrderCrudController extends AbstractCrudController
 
         $violations = $this->orderChecker->check($order);
         $responseParameters->set('violations', $violations);
+        $responseParameters->set('differences', $this->studentDifferenceFinder->find($order));
 
         return $responseParameters;
     }
@@ -257,10 +271,33 @@ class OrderCrudController extends AbstractCrudController
                 ->setFormTypeOption('constraints', [ new Callback($this->validateChosenTicket(...)) ]),
 
             FormField::addColumn(6),
-            TextField::new('busCompanyCustomerId', 'Kundennummer Busunternehmen'),
+            TextField::new('busCompanyCustomerId', 'Kundennummer Busunternehmen')
+                ->setHelp(self::OnlyThisOrderHelp),
 
             FormField::addColumn(6),
             AssociationField::new('stop', 'Haltestelle')
+                ->setHelp(self::OnlyThisOrderHelp)
+                ->hideOnIndex(),
+
+            FormField::addColumn(6),
+            AssociationField::new('publicSchool', 'Öffentliche Schule')
+                ->setHelp(self::OnlyThisOrderHelp)
+                ->autocomplete()
+                ->setRequired(false)
+                ->hideOnIndex(),
+
+            FormField::addColumn(6),
+            NumberField::new('confirmedDistanceToSchool', 'Distanz zur Schule (geprüft)')
+                ->setFormType(DistanceType::class)
+                ->setNumDecimals(1)
+                ->setHelp('in km. ' . self::OnlyThisOrderHelp)
+                ->hideOnIndex(),
+
+            FormField::addColumn(6),
+            NumberField::new('confirmedDistanceToPublicSchool', 'Distanz zur öffentlichen Schule (geprüft)')
+                ->setFormType(DistanceType::class)
+                ->setNumDecimals(1)
+                ->setHelp('in km. ' . self::OnlyThisOrderHelp)
                 ->hideOnIndex(),
 
             FormField::addColumn(6),
@@ -273,6 +310,7 @@ class OrderCrudController extends AbstractCrudController
 
             FormField::addColumn(6),
             AssociationField::new('paymentInterval', 'Zahlungsintervall')
+                ->setHelp(self::OnlyThisOrderHelp)
                 ->hideOnIndex(),
 
             FormField::addColumn(6),
@@ -460,6 +498,24 @@ class OrderCrudController extends AbstractCrudController
             ->set('filters[isIncorrect]', '1')
             ->generateUrl();
         return $this->redirect($url);
+    }
+
+    #[AdminRoute('/differences')]
+    public function showDifferences(OrderRepositoryInterface $orderRepository, CurrentSchoolYear $currentSchoolYear): Response {
+        $rows = [ ];
+
+        foreach($orderRepository->findAllFromSchoolYear($currentSchoolYear->get()) as $order) {
+            $differences = $this->studentDifferenceFinder->find($order);
+
+            if(count($differences) > 0) {
+                $rows[] = [ 'order' => $order, 'differences' => $differences ];
+            }
+        }
+
+        return $this->render('admin/pages/orders/differences.html.twig', [
+            'rows' => $rows,
+            'header' => 'Abweichungen vom Schüler'
+        ]);
     }
 
     #[AdminRoute('/create')]

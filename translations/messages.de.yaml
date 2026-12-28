@@ -182,6 +182,8 @@ label:
         placeholder: Schule auswählen
         help: Bitte das nächstgelegene öffentliche Gymnasium angeben.
 
+    distance_format: Höchstens eine Stelle nach dem Komma, zum Beispiel 3,5
+
     distance_to_public_school:
         label: Distanz zum öffentlichen Gymnasium
         help: Bitte die Distanz (Fußweg ab der Haustüre) zum angegebenen öffentlichen Gymnasium angeben.
@@ -227,6 +229,9 @@ orders:
         label: Kontodaten
         info: Die folgenden Felder betreffen den Kontoinhaber oder die Kontoinhaberin.
         applied_from_recent: Die Daten wurden aus der Bestellung für %lastname%, %firstname% vom %date% übernommen. Bitte prüfen und ggf. korrigieren.
+
+    profile_changes:
+        info: Die Angaben zum Kind stammen aus der Bestellung. Änderungen an den Stammdaten, etwa an der Haltestelle oder der nächstgelegenen öffentlichen Schule, übernimmt das Portal nicht in bestehende Bestellungen. Bitte wenden Sie sich dafür an das Sekretariat.
 
     edit:
         label: Bestellung bearbeiten
@@ -275,7 +280,7 @@ orders:
         self_included:
             message: 'Bei der Bestellung des Geschwisterkindes wurde das andere Kind nicht unter den Geschwistern aufgelistet.'
         public_school_no_gymnasium:
-            message: 'Die nächste öffentliche Schule ist kein öffentliches Gymnasium.'
+            message: 'Die nächste öffentliche Schule in der Bestellung ist kein öffentliches Gymnasium. Das Sekretariat muss sie in der Bestellung ändern. Eine Änderung im Profil genügt nicht.'
 
     requirements:
         checks:
@@ -299,6 +304,7 @@ profile:
     update:
         label: Stammdaten ändern
         info: Einige Stammdaten müssen in der Schulverwaltung geändert werden.
+        orders: Änderungen an den Stammdaten gelten für neue Bestellungen. Bestehende Bestellungen ändert auf Wunsch das Sekretariat.
         success: Stammdaten erfolgreich aktualisiert.
 
         bus_stop: Die Haltestelle ist nicht maßgeblich für die Entfernung zu den Schulen. Dazu wird ausschließlich die Adresse herangezogen.

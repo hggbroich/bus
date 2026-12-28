@@ -4,6 +4,7 @@ namespace App\Controller\Admin;
 
 use App\Controller\Admin\Field\DistanceField;
 use App\Entity\Student;
+use App\Form\DistanceType;
 use App\Import\BusCompanyData\BusCompanyDataImporter;
 use App\Import\BusCompanyData\ImportBusCompanyDataRequest;
 use App\Import\BusCompanyData\ImportBusCompanyDataRequestType;
@@ -48,6 +49,11 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted(new Expression('is_granted("ROLE_STUDENT_ADMIN") or (subject === "autocomplete" and is_granted("ROLE_ORDER_ADMIN"))'), subject: new Expression('request.attributes.get("crudAction")'))]
 class StudentCrudController extends AbstractCrudController
 {
+
+    private const string OnlyNewOrdersHelp = 'Gilt für neue Bestellungen. Vorhandene Bestellungen bitte dort ändern.';
+
+    private const string MissingInOrdersHelp = 'Eine Änderung gilt für neue Bestellungen. Fehlt die Angabe in Bestellungen des laufenden oder eines späteren Schuljahrs, ergänzt das Portal sie beim Speichern der Änderung auch dort. Andere Werte bitte in der Bestellung ändern.';
+
     public function __construct(private readonly AdminUrlGenerator $urlGenerator) {
 
     }
@@ -200,9 +206,11 @@ class StudentCrudController extends AbstractCrudController
             FormField::addTab('Bus- und Haltestellendaten'),
             FormField::addColumn(6),
             TextField::new('busCompanyCustomerId')
-                ->setLabel('Kundennummer Busunternehmen'),
+                ->setLabel('Kundennummer Busunternehmen')
+                ->setHelp(self::MissingInOrdersHelp),
             FormField::addColumn(6),
-            AssociationField::new('paymentInterval', 'Zahlungsintervall'),
+            AssociationField::new('paymentInterval', 'Zahlungsintervall')
+                ->setHelp(self::MissingInOrdersHelp),
             FormField::addColumn(6),
             BooleanField::new('sgb12')
                 ->setLabel('SGB12')
@@ -212,6 +220,7 @@ class StudentCrudController extends AbstractCrudController
             FormField::addColumn(6),
             AssociationField::new('stop')
                 ->setLabel('Haltestelle')
+                ->setHelp(self::OnlyNewOrdersHelp)
                 ->autocomplete()
                 ->setRequired(false)
                 ->hideOnIndex(),
@@ -219,10 +228,13 @@ class StudentCrudController extends AbstractCrudController
             FormField::addFieldset('Öffentliche Schule'),
             AssociationField::new('publicSchool')
                 ->setLabel('Öffentliche Schule')
+                ->setHelp(self::OnlyNewOrdersHelp)
                 ->autocomplete()
                 ->setRequired(false)
                 ->hideOnIndex(),
             NumberField::new('distanceToPublicSchool')
+                ->setFormType(DistanceType::class)
+                ->setNumDecimals(1)
                 ->setLabel('Distanz zur öffentlichen Schule (Eltern)')
                 ->setRequired(false)
                 ->setFormTypeOption('empty_data', '0')
@@ -237,12 +249,14 @@ class StudentCrudController extends AbstractCrudController
                 ->setLabel('Distanz zur öffentlichen Schule (geprüft)')
                 ->setRequired(false)
                 ->setFormTypeOption('empty_data', '0')
-                ->setHelp('in km')
+                ->setHelp('in km. ' . self::OnlyNewOrdersHelp)
                 ->setFormTypeOption('school_field_id', 'Student_publicSchool_autocomplete')
                 ->hideOnIndex(),
             FormField::addColumn(6),
             FormField::addFieldset('Eigene Schule'),
             NumberField::new('distanceToSchool')
+                ->setFormType(DistanceType::class)
+                ->setNumDecimals(1)
                 ->setLabel('Distanz zur Schule (Eltern)')
                 ->setRequired(false)
                 ->setFormTypeOption('empty_data', '0')
@@ -257,7 +271,7 @@ class StudentCrudController extends AbstractCrudController
                 ->setLabel('Distanz zur Schule (geprüft)')
                 ->setRequired(false)
                 ->setFormTypeOption('empty_data', '0')
-                ->setHelp('in km')
+                ->setHelp('in km. ' . self::OnlyNewOrdersHelp)
                 ->hideOnIndex(),
         ];
     }

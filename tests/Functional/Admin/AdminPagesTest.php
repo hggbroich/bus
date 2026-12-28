@@ -39,7 +39,7 @@ class AdminPagesTest extends FunctionalTestCase {
             $pages[] = sprintf('/admin/%s/new', $entity);
         }
 
-        array_push($pages, '/admin/order/create', '/admin/order/export', '/admin/order/export/siblings', '/admin/order/export/bezreg', '/admin/order/continue');
+        array_push($pages, '/admin/order/create', '/admin/order/export', '/admin/order/export/siblings', '/admin/order/export/bezreg', '/admin/order/continue', '/admin/order/differences');
         array_push($pages, '/admin/student/import', '/admin/student/import/buscompany', '/admin/student/import/studentdata');
         array_push($pages, '/admin/settings/app', '/admin/settings/orders', '/admin/settings/profile', '/admin/settings/export');
         array_push($pages, '/admin/logs', '/admin/messenger', '/admin/messenger/history', '/admin/audit');
@@ -171,6 +171,26 @@ class AdminPagesTest extends FunctionalTestCase {
     }
 
     /**
+     * An order keeps the data it was placed with, so the school changes the route of a running order in the order itself.
+     */
+    public function testEditRouteOfOrder(): void {
+        $id = $this->createOrder()->getId();
+        $school = $this->assignPrimarySchoolAsPublicSchool('90002');
+
+        $crawler = $this->client->request('GET', sprintf('/admin/order/%d/edit', $id));
+        $form = $crawler->filter('form[name="Order"]')->form();
+        $form->disableValidation();
+        $form['Order[publicSchool][autocomplete]'] = (string)$school->getId();
+        $form['Order[confirmedDistanceToSchool]'] = '7,25';
+        $form['Order[confirmedDistanceToPublicSchool]'] = '1,5';
+        $this->client->submit($form);
+        self::assertResponseRedirects();
+
+        $row = $this->fetchOrderRow($id);
+        $this->assertSame([ $school->getId(), 7.3, 1.5 ], [ $row['public_school_id'], $row['confirmed_distance_to_school'], $row['confirmed_distance_to_public_school'] ]);
+    }
+
+    /**
      * @return iterable<string, string[]>
      */
     public static function invalidIbans(): iterable {
@@ -281,7 +301,7 @@ class AdminPagesTest extends FunctionalTestCase {
         $this->assertSame('K-4711', $student->getBusCompanyCustomerId());
         $this->assertSame(3.4, $student->getDistanceToSchool());
         $this->assertSame(5.1, $student->getConfirmedDistanceToSchool());
-        $this->assertSame(7.25, $student->getConfirmedDistanceToPublicSchool());
+        $this->assertSame(7.3, $student->getConfirmedDistanceToPublicSchool());
     }
 
     /**
@@ -410,14 +430,15 @@ class AdminPagesTest extends FunctionalTestCase {
             'form[schoolYear]' => '2027',
             'form[windowStart]' => '2026-05-01',
             'form[windowEnd]' => '2026-06-30',
-            'form[minimumDistanceSekI]' => '3,5'
+            'form[minimumDistanceSekI]' => '3,46',
+            'form[minimumDistanceSekII]' => ''
         ]);
 
         $settings = $this->getSettings(OrderSettings::class);
         $this->assertSame(2027, $settings->schoolYear);
         $this->assertSame('2026-05-01', $settings->windowStart->format('Y-m-d'));
         $this->assertSame('2026-06-30', $settings->windowEnd->format('Y-m-d'));
-        $this->assertSame(3.5, $settings->minimumDistanceSekI);
+        $this->assertSame([ 3.5, null ], [ $settings->minimumDistanceSekI, $settings->minimumDistanceSekII ]);
         $this->assertSame([ '2' ], $settings->requiredStatusForOrder);
         $this->assertSame([ 'Die Angaben sind **richtig**.' ], $settings->confirmations);
         $this->assertSame(990001, $settings->school->getSchoolNumber());

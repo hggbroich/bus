@@ -5,6 +5,7 @@ namespace App\Tests\Functional\Order;
 use App\Entity\Country;
 use App\Entity\Order;
 use App\Entity\School;
+use App\Entity\Stop;
 use App\Entity\StudentSibling;
 use App\Entity\User;
 use App\Settings\OrderSettings;
@@ -478,16 +479,29 @@ class OrderPagesTest extends FunctionalTestCase {
         $this->assertSame($row['fare_level_id'], $changedRow['fare_level_id']);
     }
 
-    public function testEditingOrderAfterMovingChangesFareLevel(): void {
-        $id = $this->createOrder()->getId();
-        $this->findStudent('90001')->setPlz(52477)->setCity('Alsdorf');
+    /**
+     * Editing an order keeps the data of the child it was placed with, so a move reaches only the next order. This also
+     * holds for stop and public school, which the school may have corrected in the order itself.
+     */
+    public function testEditingOrderKeepsDataOfChild(): void {
+        $id = $this->createOrder()->setBusCompanyCustomerId('K-1')->getId();
+        $this->em()->flush();
+        $before = $this->fetchOrderRow($id);
+        $stop = new Stop()->setExternalId('S2')->setName('Alsdorf Markt')->setLatitude(50.87)->setLongitude(6.17);
+        $this->em()->persist($stop);
+        $this->assignPrimarySchoolAsPublicSchool('90001');
+        $this->findStudent('90001')->setFirstname('Erich')->setPlz(52477)->setCity('Alsdorf')->setBusCompanyCustomerId('K-4711')
+            ->setStop($stop)->setConfirmedDistanceToPublicSchool(2.5)->setConfirmedDistanceToSchool(1.5);
         $this->em()->flush();
 
         $this->submitEditForm($id, [ ]);
         self::assertResponseRedirects();
 
-        $this->em()->clear();
-        $this->assertSame('Alsdorf', $this->em()->find(Order::class, $id)->getFareLevel()->getCity());
+        $row = $this->fetchOrderRow($id);
+        $columns = [ 'firstname', 'plz', 'city', 'bus_company_customer_id', 'stop_id', 'public_school_id', 'confirmed_distance_to_school', 'confirmed_distance_to_public_school', 'ticket_id', 'fare_level_id' ];
+        foreach($columns as $column) {
+            $this->assertSame($before[$column], $row[$column], $column);
+        }
     }
 
     /**
@@ -516,6 +530,84 @@ class OrderPagesTest extends FunctionalTestCase {
 
         self::assertResponseRedirects();
         $this->assertSame(self::OTHER_IBAN, $this->decrypt($this->fetchOrderRow($id)['encrypted_iban']));
+    }
+
+    /**
+     * Only the profile may have a customer ID assigned later, so parents see that one. A distance
+     * nobody has confirmed is not zero.
+     */
+    public function testOrderShowsWhatIsMissingInIt(): void {
+        $this->findStudent('90001')->setBusCompanyCustomerId('K-4711');
+        $this->em()->flush();
+        $order = $this->createOrder()->setConfirmedDistanceToPublicSchool(0);
+        $this->em()->flush();
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', sprintf('/orders/%s', $order->getUuid()));
+
+        self::assertSelectorTextContains('body', 'K-4711');
+        self::assertSelectorTextContains('body', '5.1 km');
+        self::assertSelectorTextNotContains('body', ' 0 km');
+    }
+
+    /**
+     * Parents see the data of the child the order was placed with, and that changes of the profile do not reach it.
+     */
+    public function testOrderShowsDataOfOrder(): void {
+        $order = $this->createOrder()->setStreet('Bestellweg')->setBusCompanyCustomerId('K-1');
+        $this->findStudent('90001')->setStreet('Neue Strasse')->setBusCompanyCustomerId('K-4711');
+        $this->em()->flush();
+
+        $this->login('eltern@example.com');
+        foreach([ '/orders/%s', '/orders/%s/edit' ] as $page) {
+            $this->client->request('GET', sprintf($page, $order->getUuid()));
+
+            self::assertResponseIsSuccessful();
+            self::assertSelectorTextContains('body', 'Bestellweg');
+            self::assertSelectorTextNotContains('body', 'Neue Strasse');
+            self::assertSelectorTextContains('body', 'K-1');
+            self::assertSelectorTextNotContains('body', 'K-4711');
+            self::assertSelectorTextContains('body', 'wenden Sie sich dafür an das Sekretariat');
+        }
+
+        $this->client->request('GET', sprintf('/profile/%s', $order->getStudent()->getUuid()));
+        self::assertSelectorTextContains('body', 'Bestehende Bestellungen ändert auf Wunsch das Sekretariat.');
+    }
+
+    /**
+     * A correction the school makes in the order stays when parents edit the order afterwards. Apart from what parents
+     * enter themselves, all data of the order stays as corrected.
+     */
+    public function testCorrectionBySchoolStaysWhenParentsEditOrder(): void {
+        $id = $this->createOrder()->getId();
+        $school = $this->assignPrimarySchoolAsPublicSchool('90002');
+        $stop = new Stop()->setExternalId('S2')->setName('Alsdorf Markt')->setLatitude(50.87)->setLongitude(6.17);
+        $this->em()->persist($stop);
+        $this->em()->flush();
+
+        $this->login('admin@example.com');
+        $crawler = $this->client->request('GET', sprintf('/admin/order/%d/edit', $id));
+        $form = $crawler->filter('form[name="Order"]')->form();
+        $form->disableValidation();
+        $form['Order[street]'] = 'Berichtigte Strasse';
+        $form['Order[stop]'] = (string)$stop->getId();
+        $form['Order[publicSchool][autocomplete]'] = (string)$school->getId();
+        $form['Order[confirmedDistanceToSchool]'] = '7,25';
+        $form['Order[confirmedDistanceToPublicSchool]'] = '1,5';
+        $this->client->submit($form);
+        self::assertResponseRedirects();
+        $corrected = $this->fetchOrderRow($id);
+
+        $this->submitEditForm($id, [ 'order[iban]' => self::OTHER_IBAN ]);
+        self::assertResponseRedirects();
+
+        $row = $this->fetchOrderRow($id);
+        $this->assertSame(self::OTHER_IBAN, $this->decrypt($row['encrypted_iban']));
+        $enteredByParents = [ 'iban', 'encrypted_iban', 'confirmations', 'updated_at', 'updated_by', 'account_changed_at', 'account_changed_via', 'account_changed_by' ];
+        foreach(array_diff(array_keys($corrected), $enteredByParents) as $column) {
+            $this->assertSame($corrected[$column], $row[$column], $column);
+        }
+        $this->assertSame([ 'Berichtigte Strasse', $stop->getId(), $school->getId(), 7.3, 1.5 ], [ $row['street'], $row['stop_id'], $row['public_school_id'], $row['confirmed_distance_to_school'], $row['confirmed_distance_to_public_school'] ]);
     }
 
     public function testEditOrderWithNewIban(): void {
