@@ -4,11 +4,12 @@ namespace App\Entity;
 
 use Doctrine\ORM\Mapping as ORM;
 use Ramsey\Uuid\Uuid;
+use SensitiveParameter;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity]
-#[UniqueEntity(fields: ['accessToken'])]
+#[UniqueEntity(fields: ['accessTokenHash'])]
 class ApiAccessToken {
 
     use IdTrait;
@@ -18,8 +19,17 @@ class ApiAccessToken {
     #[ORM\JoinColumn(nullable: false, onDelete: 'cascade')]
     private User $user;
 
+    /**
+     * Only the hash is stored, so a copy of the database grants no access to the API. The token is random and long, so a
+     * plain hash suffices.
+     */
     #[ORM\Column(type: 'string', length: 64, unique: true)]
-    private string $accessToken;
+    private string $accessTokenHash;
+
+    /**
+     * Known only while the token is created, so the portal shows it exactly once.
+     */
+    private string|null $accessToken = null;
 
     #[ORM\Column(type: 'string')]
     #[Assert\NotBlank()]
@@ -38,12 +48,17 @@ class ApiAccessToken {
         return $this;
     }
 
-    public function getAccessToken(): string {
+    public static function hash(#[SensitiveParameter] string $accessToken): string {
+        return hash('sha256', $accessToken);
+    }
+
+    public function getAccessToken(): ?string {
         return $this->accessToken;
     }
 
-    public function setAccessToken(string $accessToken): ApiAccessToken {
+    public function setAccessToken(#[SensitiveParameter] string $accessToken): ApiAccessToken {
         $this->accessToken = $accessToken;
+        $this->accessTokenHash = self::hash($accessToken);
         return $this;
     }
 

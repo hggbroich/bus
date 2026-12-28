@@ -2,7 +2,6 @@
 
 namespace App\Tests\Functional\Admin;
 
-use App\Entity\ApiAccessToken;
 use App\Entity\Order;
 use App\Entity\User;
 use App\Import\Cities\OpenPlzApiClient;
@@ -365,11 +364,27 @@ class AdminPagesTest extends FunctionalTestCase {
         ]));
         self::assertResponseRedirects();
 
-        $token = $this->em()->getRepository(ApiAccessToken::class)->findOneBy([ 'description' => 'Neues Token' ]);
-        $this->assertNotEmpty($token->getAccessToken());
+        $this->client->followRedirect();
+        $this->assertSame(1, preg_match('/Neues Token: ([0-9a-f]{64})/', $this->client->getResponse()->getContent(), $match));
+        $token = $match[1];
 
-        $this->client->request('GET', '/api/students', server: [ 'HTTP_AUTHORIZATION' => sprintf('Bearer %s', $token->getAccessToken()) ]);
+        $this->client->request('GET', '/api/students', server: [ 'HTTP_AUTHORIZATION' => sprintf('Bearer %s', $token) ]);
         self::assertResponseIsSuccessful();
+    }
+
+    /**
+     * The portal stores only the hash of a token and never shows the token again, so neither a copy of the database nor
+     * the admin area grants access to the API.
+     */
+    public function testApiAccessTokenIsStoredAsHashOnly(): void {
+        $row = $this->em()->getConnection()->fetchAssociative('SELECT * FROM api_access_token WHERE description = ?', [ 'Token für Tests' ]);
+        $this->assertSame(hash('sha256', self::API_TOKEN), $row['access_token_hash']);
+        $this->assertNotContains(self::API_TOKEN, $row);
+
+        $this->client->request('GET', sprintf('/admin/api-access-token/%d', $row['id']));
+        self::assertResponseIsSuccessful();
+        $this->assertStringNotContainsString(self::API_TOKEN, $this->client->getResponse()->getContent());
+        $this->assertStringNotContainsString($row['access_token_hash'], $this->client->getResponse()->getContent());
     }
 
     public function testSaveAppSettings(): void {
