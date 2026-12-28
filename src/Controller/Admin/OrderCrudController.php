@@ -23,6 +23,7 @@ use App\Order\Continuation\ContinueOrderManager;
 use App\Order\Continuation\ContinueOrdersRequest;
 use App\Order\Continuation\ContinueOrdersType;
 use App\Order\CurrentSchoolYear;
+use App\Order\MissingSiblingFinder;
 use App\Order\OrderFiller;
 use App\Order\SiblingOrderUpdater;
 use App\Order\StudentDifferenceFinder;
@@ -79,6 +80,7 @@ class OrderCrudController extends AbstractCrudController
         private readonly SchoolYearFormatter $schoolYearFormatter,
         private readonly TranslatorInterface $translator,
         private readonly SiblingOrderUpdater $siblingOrderUpdater,
+        private readonly MissingSiblingFinder $missingSiblingFinder,
         private readonly StudentDifferenceFinder $studentDifferenceFinder
     ) {
 
@@ -425,6 +427,11 @@ class OrderCrudController extends AbstractCrudController
             DateTimeField::new('lastCheckedAt', 'Letzte Prüfung')
                 ->setDisabled()
                 ->hideOnForm(),
+
+            FormField::addColumn(6),
+            DateTimeField::new('continuedAt', 'Fortschreibung erledigt am')
+                ->setDisabled()
+                ->hideOnForm(),
         ];
     }
 
@@ -565,6 +572,36 @@ class OrderCrudController extends AbstractCrudController
             'header' => 'Bestellungen fortführen',
             'action' => 'Weiter'
         ]);
+    }
+
+    #[Override]
+    public function persistEntity(EntityManagerInterface $entityManager, object $entityInstance): void {
+        parent::persistEntity($entityManager, $entityInstance);
+        $this->addFlashForMissingSiblings($entityInstance);
+    }
+
+    #[Override]
+    public function updateEntity(EntityManagerInterface $entityManager, object $entityInstance): void {
+        parent::updateEntity($entityManager, $entityInstance);
+        $this->addFlashForMissingSiblings($entityInstance);
+    }
+
+    /**
+     * The other order may belong to the parents, who would not notice a change. So the school office decides.
+     */
+    private function addFlashForMissingSiblings(Order $order): void {
+        foreach($this->missingSiblingFinder->find($order) as $missingSibling) {
+            $url = $this->urlGenerator->unsetAll()->setController(OrderCrudController::class)->setAction(Action::EDIT)->setEntityId($missingSibling->order->getId())->generateUrl();
+            $student = $missingSibling->order->getStudent();
+
+            // The admin area shows messages as HTML.
+            $this->addFlash('warning', sprintf(
+                'In der <a href="%s">Bestellung von %s</a> fehlt %s als Geschwisterkind. Bitte dort ergänzen, falls beide Geschwister sind, da das Ticket davon abhängt.',
+                htmlspecialchars($url),
+                htmlspecialchars(sprintf('%s %s', $student->getFirstname(), $student->getLastname())),
+                htmlspecialchars(sprintf('%s %s', $missingSibling->student->getFirstname(), $missingSibling->student->getLastname()))
+            ));
+        }
     }
 
     /**

@@ -17,6 +17,7 @@ use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Response;
 use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 
 class AdminPagesTest extends FunctionalTestCase {
 
@@ -270,6 +271,17 @@ class AdminPagesTest extends FunctionalTestCase {
         $this->assertSame(self::IBAN, $this->decrypt($order->getEncryptedIban()));
     }
 
+    /**
+     * The school office enters an order later than the parents, whose order lists the child already.
+     */
+    public function testMissingSiblingIsShownAfterCreatingOrder(): void {
+        $this->createOrder('90001', '90002');
+        $this->testCreateOrder();
+
+        $this->client->followRedirect();
+        self::assertAnySelectorTextContains('#flash-messages', 'In der Bestellung von Lena Mustermann fehlt Erik Mustermann als Geschwisterkind.');
+    }
+
     public function testStudentDetails(): void {
         $this->client->request('GET', sprintf('/admin/student/%d', $this->findStudent('90001')->getId()));
         self::assertResponseIsSuccessful();
@@ -491,6 +503,97 @@ class AdminPagesTest extends FunctionalTestCase {
         $this->assertSame(52000, $settings->importPlzStart);
         $this->assertSame('05', $settings->federalState);
         $this->assertSame([ 'Str.: Straße (string)' ], array_map(strval(...), $settings->replacements));
+    }
+
+    /**
+     * The order of a sibling may belong to the parents, so it is not changed for them. The school office learns which
+     * order lacks a sibling, in whichever of both it is missing, and gets a link to it.
+     */
+    public function testMissingSiblingIsShownAfterSaving(): void {
+        $this->findStudent('90001')->setLastname('Muster<b>mann');
+        $this->findStudent('90002')->setLastname('Muster<i>frau');
+        $this->em()->flush();
+        $erik = $this->createOrder('90001', '90002')->getId();
+        $lena = $this->createOrder('90002', null)->getId();
+
+        foreach([ $erik, $lena ] as $id) {
+            $this->saveOrder($id);
+            self::assertAnySelectorTextContains('#flash-messages', 'In der Bestellung von Lena Muster<i>frau fehlt Erik Muster<b>mann als Geschwisterkind.');
+            self::assertSelectorCount(1, sprintf('#flash-messages a[href$="/admin/order/%d/edit"]', $lena));
+        }
+
+        $this->em()->clear();
+        $this->assertCount(0, $this->em()->find(Order::class, $lena)->getSiblings());
+    }
+
+    /**
+     * Parents may have ordered while the sibling still was at another school, so their order names that school.
+     */
+    public function testMissingSiblingFromFormerSchoolIsShown(): void {
+        $erik = $this->createOrder('90001', null)->getId();
+        $this->addAsSiblingAtOtherSchool($erik, '90002');
+        $lena = $this->createOrder('90002', null)->getId();
+
+        foreach([ $erik, $lena ] as $id) {
+            $this->saveOrder($id);
+            self::assertAnySelectorTextContains('#flash-messages', 'In der Bestellung von Lena Mustermann fehlt Erik Mustermann als Geschwisterkind.');
+        }
+    }
+
+    /**
+     * Orders which list each other are complete.
+     */
+    public function testNoMissingSiblingIsShownForCompleteOrders(): void {
+        $erik = $this->createOrder('90001', null)->getId();
+        $this->addAsSiblingAtOtherSchool($erik, '90002');
+        $this->saveOrder($erik);
+        self::assertSelectorNotExists('#flash-messages');
+
+        $this->createOrder('90002', '90001');
+        $this->saveOrder($erik);
+        self::assertSelectorNotExists('#flash-messages');
+    }
+
+    /**
+     * Another student with the same birthday is no sibling, and neither does an order of another school year count for a
+     * child listed with the former school.
+     */
+    #[TestWith([ 'Mia', 2026 ])]
+    #[TestWith([ 'Lena', 2025 ])]
+    public function testNoMissingSiblingIsShownForOtherChildOrYear(string $firstname, int $schoolYear): void {
+        $erik = $this->createOrder('90001', null)->getId();
+        $this->addAsSiblingAtOtherSchool($erik, '90002');
+        $lena = $this->createOrder('90002', null, schoolYear: $schoolYear)->getId();
+        $this->findStudent('90002')->setFirstname($firstname);
+        $this->em()->flush();
+
+        foreach([ $erik, $lena ] as $id) {
+            $this->saveOrder($id);
+            self::assertSelectorNotExists('#flash-messages');
+        }
+    }
+
+    /**
+     * Orders of another school year may list other siblings.
+     */
+    public function testNoMissingSiblingIsShownForOtherSchoolYear(): void {
+        $this->createOrder('90001', '90002', '-1 year', 2025);
+        $this->createOrder('90002', null, '-2 years', 2024);
+        $erik = $this->createOrder('90001', '90002')->getId();
+        $lena = $this->createOrder('90002', null, '+0 days', 2027)->getId();
+
+        foreach([ $erik, $lena ] as $id) {
+            $this->saveOrder($id);
+            self::assertSelectorNotExists('#flash-messages');
+        }
+    }
+
+    private function saveOrder(int $id): void {
+        $crawler = $this->client->request('GET', sprintf('/admin/order/%d/edit', $id));
+        $this->client->submit($crawler->filter('form[name="Order"]')->form());
+        self::assertResponseRedirects();
+        $this->client->followRedirect();
+        self::assertResponseIsSuccessful();
     }
 
     /**

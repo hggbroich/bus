@@ -207,6 +207,13 @@ class Order implements Stringable {
     private string|null $accountChangedBy = null;
 
     /**
+     * Parents may delete the order a continuation placed for them, or one they placed themselves. As the continuation
+     * may run again, it needs to know which orders of the previous school year it is done with.
+     */
+    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
+    private DateTime|null $continuedAt = null;
+
+    /**
      * Not stored, as it only tells the new order of a continuation from an order placed by someone.
      */
     #[Ignore]
@@ -234,6 +241,11 @@ class Order implements Stringable {
     }
 
     public function setSchoolYear(?int $schoolYear): Order {
+        // The continuation is done with the order of one school year. Corrected to another, the order is open again.
+        if($schoolYear !== $this->schoolYear) {
+            $this->continuedAt = null;
+        }
+
         $this->schoolYear = $schoolYear;
         return $this;
     }
@@ -615,6 +627,15 @@ class Order implements Stringable {
 
     public function setAccountChangedBy(?string $accountChangedBy): Order {
         $this->accountChangedBy = $accountChangedBy;
+        return $this;
+    }
+
+    public function getContinuedAt(): ?DateTime {
+        return $this->continuedAt;
+    }
+
+    public function setContinuedAt(?DateTime $continuedAt): Order {
+        $this->continuedAt = $continuedAt;
         return $this;
     }
 

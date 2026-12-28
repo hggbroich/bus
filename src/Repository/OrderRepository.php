@@ -4,7 +4,11 @@ namespace App\Repository;
 
 use App\Entity\Order;
 use App\Entity\Student;
+use App\Entity\StudentSibling;
 use DateTime;
+use Doctrine\DBAL\LockMode;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Query;
 use Override;
 
 class OrderRepository extends AbstractRepository implements OrderRepositoryInterface {
@@ -38,9 +42,41 @@ class OrderRepository extends AbstractRepository implements OrderRepositoryInter
     }
 
     #[Override]
+    public function findForSiblingInSchoolYear(StudentSibling $sibling, int $schoolYear): ?Order {
+        if($sibling->getStudentAtSchool() !== null) {
+            return $this->findForStudentInSchoolYear($sibling->getStudentAtSchool(), $schoolYear);
+        }
+
+        $orders = $this->em->createQueryBuilder()
+            ->select(['o', 's'])
+            ->from(Order::class, 'o')
+            ->join('o.student', 's')
+            ->where('s.birthday = :birthday')
+            ->andWhere('o.schoolYear = :schoolYear')
+            ->setParameter('birthday', $sibling->getBirthday(), Types::DATE_MUTABLE)
+            ->setParameter('schoolYear', $schoolYear)
+            ->getQuery()
+            ->getResult();
+
+        return array_find($orders, fn(Order $order): bool => $sibling->refersTo($order->getStudent()));
+    }
+
+    #[Override]
     public function persist(Order $order): void {
         $this->em->persist($order);
         $this->em->flush();
+    }
+
+    #[Override]
+    public function markAsContinued(Order $order, DateTime $continuedAt): void {
+        $this->em->createQueryBuilder()
+            ->update(Order::class, 'o')
+            ->set('o.continuedAt', ':continuedAt')
+            ->where('o.id = :id')
+            ->setParameter('continuedAt', $continuedAt)
+            ->setParameter('id', $order->getId())
+            ->getQuery()
+            ->execute();
     }
 
     #[Override]
@@ -89,6 +125,27 @@ class OrderRepository extends AbstractRepository implements OrderRepositoryInter
             ->setParameter('student', $student)
             ->getQuery()
             ->getResult();
+    }
+
+    #[Override]
+    public function findAllReferringTo(Student $student, int $schoolYear): array {
+        $orders = $this->em->createQueryBuilder()
+            ->select('o')
+            ->distinct()
+            ->from(Order::class, 'o')
+            ->join('o.siblings', 's')
+            ->where('o.schoolYear = :schoolYear')
+            ->andWhere('s.studentAtSchool = :student OR (s.studentAtSchool IS NULL AND s.birthday = :birthday)')
+            ->setParameter('schoolYear', $schoolYear)
+            ->setParameter('student', $student)
+            ->setParameter('birthday', $student->getBirthday(), Types::DATE_MUTABLE)
+            ->getQuery()
+            ->getResult();
+
+        return array_values(array_filter(
+            $orders,
+            fn(Order $order): bool => $order->getSiblings()->exists(fn(int $key, StudentSibling $sibling): bool => $sibling->refersTo($student))
+        ));
     }
 
     #[Override]
@@ -145,6 +202,20 @@ class OrderRepository extends AbstractRepository implements OrderRepositoryInter
             ->where('o.id = :id')
             ->setParameter('id', $id)
             ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    #[Override]
+    public function findOneByIdForUpdate(int $id): ?Order {
+        return $this->em->createQueryBuilder()
+            ->select(['o', 'sibling'])
+            ->from(Order::class, 'o')
+            ->leftJoin('o.siblings', 'sibling')
+            ->where('o.id = :id')
+            ->setParameter('id', $id)
+            ->getQuery()
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->setHint(Query::HINT_REFRESH, true)
             ->getOneOrNullResult();
     }
 }

@@ -18,7 +18,13 @@ readonly class DistanceRequirementCheck implements CheckInterface {
 
     #[Override]
     public function check(Student $student): array {
-        $distance = $student->getConfirmedDistanceToSchool();
+        return $this->checkDistance($student, $student->getConfirmedDistanceToSchool());
+    }
+
+    /**
+     * @return Violation[]
+     */
+    public function checkDistance(Student $student, float $distance): array {
         $followupGrade = $this->followUpGradeResolver->resolveFollowupGrade($student->getGrade());
         $isSekII = in_array($followupGrade, $this->orderSettings->sekIIGrades);
 

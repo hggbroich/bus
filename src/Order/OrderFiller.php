@@ -33,6 +33,41 @@ readonly class OrderFiller {
         return $order;
     }
 
+    /**
+     * The bus company assigns customer ID and payment interval, so parents cannot complete them. The school may have
+     * entered them in the order only.
+     */
+    public function completeCustomerData(Order $order, Order $recent): void {
+        $order->setPaymentInterval($order->getPaymentInterval() ?? $recent->getPaymentInterval());
+        $order->setBusCompanyCustomerId($order->getBusCompanyCustomerId() ?: $recent->getBusCompanyCustomerId());
+    }
+
+    /**
+     * The school office may have entered data in the order only, as nobody completes the profile of the student. Stop,
+     * public school and distances belong to the address, so those of a former address would be wrong.
+     */
+    public function completeFromOtherOrder(Order $order, Order $recent): void {
+        if(!$recent->hasAddressOf($recent->getStudent())) {
+            return;
+        }
+
+        $order->setHouseNumber($order->getHouseNumber() ?: $recent->getHouseNumber());
+        $order->setPlz($order->getPlz() ?? $recent->getPlz());
+        $order->setStop($order->getStop() ?? $recent->getStop());
+
+        if($order->getConfirmedDistanceToSchool() <= 0) {
+            $order->setConfirmedDistanceToSchool($recent->getConfirmedDistanceToSchool());
+        }
+
+        // The confirmed distance belongs to the public school it was measured to
+        if($order->getPublicSchool() === null && $recent->getPublicSchool() !== null) {
+            $order->setPublicSchool($recent->getPublicSchool());
+            $order->setConfirmedDistanceToPublicSchool($recent->getConfirmedDistanceToPublicSchool());
+        } else if($order->getConfirmedDistanceToPublicSchool() <= 0 && $order->getPublicSchool()?->getId() === $recent->getPublicSchool()?->getId()) {
+            $order->setConfirmedDistanceToPublicSchool($recent->getConfirmedDistanceToPublicSchool());
+        }
+    }
+
     public function applyFromOtherOrder(Order $order, Order $recent): void {
         $order->setDepositorFirstname($recent->getDepositorFirstname());
         $order->setDepositorLastname($recent->getDepositorLastname());

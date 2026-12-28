@@ -4,6 +4,7 @@ namespace App\Repository;
 
 use App\Entity\Order;
 use App\Entity\Student;
+use App\Entity\StudentSibling;
 use DateTime;
 
 interface OrderRepositoryInterface {
@@ -17,12 +18,24 @@ interface OrderRepositoryInterface {
 
     public function findForStudentInSchoolYear(Student $student, int $schoolYear): ?Order;
 
+    /**
+     * Also finds the order of a student who is still listed with their former school.
+     */
+    public function findForSiblingInSchoolYear(StudentSibling $sibling, int $schoolYear): ?Order;
+
     public function findMostRecentForStudent(Student $student): ?Order;
 
     /**
      * @return Order[]
      */
     public function findAllListingSibling(Student $student): array;
+
+    /**
+     * Also finds orders which list the student from the time before they moved to this school.
+     *
+     * @return Order[]
+     */
+    public function findAllReferringTo(Student $student, int $schoolYear): array;
 
     /**
      * @param DateTime $start
@@ -47,7 +60,18 @@ interface OrderRepositoryInterface {
      */
     public function findOneById(int $id): ?Order;
 
+    /**
+     * Locks the order and its siblings until the transaction ends and reloads both, so nobody changes them in between.
+     * The lock on the siblings also blocks adding new ones. Needs an open transaction.
+     */
+    public function findOneByIdForUpdate(int $id): ?Order;
+
     public function persist(Order $order): void;
+
+    /**
+     * The continuation is no change of the order, so the time and the author of the last change stay.
+     */
+    public function markAsContinued(Order $order, DateTime $continuedAt): void;
 
     /**
      * Stores only the result of a check. A check does not change the order, so its timestamps and ticket must stay.
