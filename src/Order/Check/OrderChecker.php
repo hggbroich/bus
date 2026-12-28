@@ -43,6 +43,15 @@ readonly class OrderChecker {
         );
     }
 
+    /**
+     * The checks find nothing wrong with an order placed at another time, which does not mean that it is correct.
+     */
+    public function isInCheckWindow(Order $order): bool {
+        return $this->orderSettings->checkWindowStart !== null
+            && $this->orderSettings->checkWindowEnd !== null
+            && $this->dateHelper->isBetween($order->getCreatedAt(), $this->orderSettings->checkWindowStart, $this->orderSettings->checkWindowEnd);
+    }
+
     public function checkAllInCurrentWindowAsync(): int {
         if($this->orderSettings->checkWindowStart === null || $this->orderSettings->checkWindowEnd === null) {
             return 0;

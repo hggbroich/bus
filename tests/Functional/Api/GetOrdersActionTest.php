@@ -145,4 +145,31 @@ class GetOrdersActionTest extends ApiTestCase {
         $this->client->request('GET', '/api/orders' . $query, server: [ 'HTTP_AUTHORIZATION' => sprintf('Bearer %s', self::API_TOKEN) ]);
         self::assertResponseStatusCodeSame(400);
     }
+
+    /**
+     * Late orders of the current school year and orders for the next one are placed at the same time.
+     */
+    public function testOrdersOfSchoolYear(): void {
+        $this->createOrder(schoolYear: 2025);
+        $id = $this->createOrder()->getId();
+
+        $this->assertSame([ $id ], array_column($this->requestApi('/api/orders?schoolYear=2026'), 'id'));
+    }
+
+    /**
+     * @return iterable<string, string[]>
+     */
+    public static function incompleteFilters(): iterable {
+        yield 'no filter' => [ '' ];
+        yield 'no end' => [ '?start=2026-01-01' ];
+        yield 'range and school year' => [ '?start=2026-01-01&end=2026-12-31&schoolYear=2026' ];
+        yield 'year with two digits' => [ '?schoolYear=26' ];
+    }
+
+    #[DataProvider('incompleteFilters')]
+    public function testOrdersNeedOneFilter(string $query): void {
+        $this->client->request('GET', '/api/orders' . $query, server: [ 'HTTP_AUTHORIZATION' => sprintf('Bearer %s', self::API_TOKEN) ]);
+
+        self::assertResponseStatusCodeSame(400);
+    }
 }
