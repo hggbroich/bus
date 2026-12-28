@@ -67,6 +67,8 @@ readonly class ContinueOrderMessageHandler {
         $this->orderFiller->copyProfileToOrder($newOrder, $oldOrder->getStudent());
         $this->addSiblingsListingStudent($newOrder, $user);
         $this->orderFiller->applyFromOtherOrder($newOrder, $oldOrder);
+        // Nobody changes the account here, so its last change stays the one of the old order.
+        $newOrder->takeAccountChangeFrom($oldOrder);
         $newOrder->setConfirmations($oldOrder->getConfirmations());
 
         // Only siblings assigned to the user may be listed, and only siblings with a ticket count. A sibling with an order
