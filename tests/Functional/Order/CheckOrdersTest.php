@@ -85,6 +85,18 @@ class CheckOrdersTest extends FunctionalTestCase {
         $this->assertSame($isReported, in_array('orders.checks.foreign_siblings.message', $messages));
     }
 
+    public function testOtherSchoolThanPublicGymnasiumIsReported(): void {
+        $this->setCheckWindow();
+        $id = $this->createOrder()->getId();
+        $order = $this->em()->find(Order::class, $id);
+        $order->setPublicSchool($this->assignPrimarySchoolAsPublicSchool('90001'));
+        $this->em()->flush();
+
+        $violations = self::getContainer()->get(OrderChecker::class)->check($order, markOrdersIncorrect: false)->violations;
+
+        $this->assertContains('orders.checks.public_school_no_gymnasium.message', array_map(fn(Violation $violation) => $violation->messageKey, $violations));
+    }
+
     private function setCheckWindow(): void {
         $settingsManager = self::getContainer()->get(SettingsManagerInterface::class);
         $orderSettings = $settingsManager->get(OrderSettings::class);

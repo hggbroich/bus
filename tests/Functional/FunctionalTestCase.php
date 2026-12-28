@@ -87,8 +87,8 @@ abstract class FunctionalTestCase extends WebTestCase {
             $em->persist(new FareLevel()->setCity($name)->setName(sprintf('Preisstufe %s', $level))->setLevel($level));
         }
 
-        $school = new School()->setSchoolNumber(990001)->setName('Testgymnasium Würselen')->setAddress('Schulstraße 1')->setPlz(52146)->setCity('Würselen');
-        $publicSchool = new School()->setSchoolNumber(990002)->setName('Testgymnasium Alsdorf')->setAddress('Schulstraße 2')->setPlz(52477)->setCity('Alsdorf');
+        $school = new School()->setSchoolNumber(990001)->setName('Testgymnasium Würselen')->setAddress('Schulstraße 1')->setPlz(52146)->setCity('Würselen')->setSchoolForm(School::GymnasiumSchoolForm)->setIsPublic(false);
+        $publicSchool = new School()->setSchoolNumber(990002)->setName('Testgymnasium Alsdorf')->setAddress('Schulstraße 2')->setPlz(52477)->setCity('Alsdorf')->setSchoolForm(School::GymnasiumSchoolForm)->setIsPublic(true);
         $em->persist($school);
         $em->persist($publicSchool);
 
@@ -244,6 +244,18 @@ abstract class FunctionalTestCase extends WebTestCase {
 
     protected function decrypt(string $encryptedIban): string {
         return self::getContainer()->get(SodiumPublicKeyEncryptor::class)->decrypt($encryptedIban, EncryptionKeys::getOtherSecretKey());
+    }
+
+    /**
+     * Assigns a primary school as nearest public school, as an import of distances may do.
+     */
+    protected function assignPrimarySchoolAsPublicSchool(string $externalId): School {
+        $school = new School()->setSchoolNumber(990003)->setName('Grundschule Alsdorf')->setAddress('Schulweg 3')->setCity('Alsdorf')->setSchoolForm('02')->setIsPublic(true);
+        $this->em()->persist($school);
+        $this->findStudent($externalId)->setPublicSchool($school);
+        $this->em()->flush();
+
+        return $school;
     }
 
     /**

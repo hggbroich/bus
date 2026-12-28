@@ -26,6 +26,11 @@ interface OrderRepositoryInterface {
     public function findMostRecentForStudent(Student $student): ?Order;
 
     /**
+     * @return Order[]
+     */
+    public function findAllListingSibling(Student $student): array;
+
+    /**
      * @param DateTime $start
      * @param DateTime $end
      * @return Order[]

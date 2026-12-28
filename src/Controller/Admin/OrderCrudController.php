@@ -21,7 +21,9 @@ use App\Order\Continuation\ContinueOrderManager;
 use App\Order\Continuation\ContinueOrdersRequest;
 use App\Order\Continuation\ContinueOrdersType;
 use App\Order\OrderFiller;
+use App\Order\SiblingOrderUpdater;
 use App\Repository\StudentRepositoryInterface;
+use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
@@ -40,6 +42,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
+use Override;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -60,7 +63,8 @@ class OrderCrudController extends AbstractCrudController
         private readonly OrderFiller $orderFiller,
         private readonly FareLevelSetter $fareLevelSetter,
         private readonly StudentRepositoryInterface $studentRepository,
-        private readonly TranslatorInterface $translator
+        private readonly TranslatorInterface $translator,
+        private readonly SiblingOrderUpdater $siblingOrderUpdater
     ) {
 
     }
@@ -456,6 +460,16 @@ class OrderCrudController extends AbstractCrudController
             'header' => 'Bestellungen fortführen',
             'action' => 'Weiter'
         ]);
+    }
+
+    /**
+     * The school office deletes an order for the parents, so the siblings are unlinked as on the pages of the parents.
+     */
+    #[Override]
+    public function deleteEntity(EntityManagerInterface $entityManager, object $entityInstance): void {
+        $this->siblingOrderUpdater->removeFromOrdersOfSiblings($entityInstance);
+
+        parent::deleteEntity($entityManager, $entityInstance);
     }
 
     public function createEntity(string $entityFqcn): object {

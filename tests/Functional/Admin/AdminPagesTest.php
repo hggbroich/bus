@@ -256,6 +256,16 @@ class AdminPagesTest extends FunctionalTestCase {
         self::assertSelectorTextContains('body', 'Würselen Markt');
     }
 
+    public function testOtherSchoolThanPublicGymnasiumIsShownAsWarning(): void {
+        $this->assignPrimarySchoolAsPublicSchool('90001');
+
+        foreach([ '/admin/student/%d', '/admin/student/%d/edit' ] as $page) {
+            $this->client->request('GET', sprintf($page, $this->findStudent('90001')->getId()));
+            self::assertResponseIsSuccessful();
+            self::assertSelectorTextContains('.alert-warning', 'kein öffentliches Gymnasium');
+        }
+    }
+
     public function testEditStudent(): void {
         $crawler = $this->client->request('GET', sprintf('/admin/student/%d/edit', $this->findStudent('90001')->getId()));
         self::assertResponseIsSuccessful();
@@ -458,6 +468,44 @@ class AdminPagesTest extends FunctionalTestCase {
         $this->assertSame(52000, $settings->importPlzStart);
         $this->assertSame('05', $settings->federalState);
         $this->assertSame([ 'Str.: Straße (string)' ], array_map(strval(...), $settings->replacements));
+    }
+
+    /**
+     * The school office deletes an order for the parents, so the order of a sibling no longer lists the child and its
+     * ticket no longer counts it.
+     */
+    public function testDeletedOrderIsRemovedFromOrdersOfSiblings(): void {
+        $erik = $this->createOrder('90001', '90002')->getId();
+        $lena = $this->createOrder('90002', '90001')->getId();
+        $this->assertSame('2. Kind', $this->em()->find(Order::class, $lena)->getTicket()->getName());
+
+        $crawler = $this->client->request('GET', '/admin/order');
+        $token = $crawler->filter('#action-confirmation-form input[name="token"]')->attr('value');
+        $this->client->request('POST', sprintf('/admin/order/%d/delete', $erik), [ 'token' => $token ]);
+        self::assertResponseRedirects();
+
+        $this->em()->clear();
+        $this->assertNull($this->em()->find(Order::class, $erik));
+        $order = $this->em()->find(Order::class, $lena);
+        $this->assertCount(0, $order->getSiblings());
+        $this->assertSame('1. Kind', $order->getTicket()->getName());
+    }
+
+    /**
+     * Only orders of the current window are matched, so an old order may be deleted without changing the current ones.
+     */
+    public function testDeletedOrderOfPreviousWindowKeepsOrdersOfSiblings(): void {
+        $erik = $this->createOrder('90001', '90002', '-1 year')->getId();
+        $lena = $this->createOrder('90002', '90001')->getId();
+
+        $crawler = $this->client->request('GET', '/admin/order');
+        $token = $crawler->filter('#action-confirmation-form input[name="token"]')->attr('value');
+        $this->client->request('POST', sprintf('/admin/order/%d/delete', $erik), [ 'token' => $token ]);
+        self::assertResponseRedirects();
+
+        $this->em()->clear();
+        $this->assertNull($this->em()->find(Order::class, $erik));
+        $this->assertCount(1, $this->em()->find(Order::class, $lena)->getSiblings());
     }
 
     /**

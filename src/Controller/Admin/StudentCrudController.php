@@ -21,6 +21,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Assets;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
+use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
@@ -64,8 +65,20 @@ class StudentCrudController extends AbstractCrudController
         return $crud
             ->setEntityLabelInSingular('Schüler(in)')
             ->setEntityLabelInPlural('Schüler')
+            ->overrideTemplate('crud/detail', 'admin/pages/students/detail.html.twig')
+            ->overrideTemplate('crud/edit', 'admin/pages/students/edit.html.twig')
             ->renderContentMaximized()
             ->setPaginatorPageSize(35);
+    }
+
+    public function configureResponseParameters(KeyValueStore $responseParameters): KeyValueStore {
+        $student = $responseParameters->get('entity')?->getInstance() ?? null;
+
+        if($student instanceof Student) {
+            $responseParameters->set('publicSchoolIsNoPublicGymnasium', $student->getPublicSchool()?->isKnownToBeNoPublicGymnasium() === true);
+        }
+
+        return $responseParameters;
     }
 
     public function configureActions(Actions $actions): Actions {

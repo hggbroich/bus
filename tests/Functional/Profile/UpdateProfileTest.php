@@ -4,7 +4,9 @@ namespace App\Tests\Functional\Profile;
 
 use App\Entity\School;
 use App\Profile\ProfileCompleteChecker;
+use App\Settings\ProfileSettings;
 use App\Tests\Functional\FunctionalTestCase;
+use Jbtronics\SettingsBundle\Manager\SettingsManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class UpdateProfileTest extends FunctionalTestCase {
@@ -73,5 +75,65 @@ class UpdateProfileTest extends FunctionalTestCase {
         $this->assertSame($school->getId(), $student->getPublicSchool()->getId());
         $this->assertSame(0.0, $student->getConfirmedDistanceToPublicSchool());
         $this->assertNotSame(0.0, $student->getConfirmedDistanceToSchool());
+    }
+
+    /**
+     * @return iterable<string, bool[]>
+     */
+    public static function publicGymnasium(): iterable {
+        yield 'public gymnasium' => [ true ];
+        yield 'other school' => [ false ];
+    }
+
+    /**
+     * Parents have to correct a school which is no public gymnasium, even if its distance is confirmed.
+     */
+    #[DataProvider('publicGymnasium')]
+    public function testConfirmedPublicSchoolIsLockedOnlyIfValid(bool $isPublicGymnasium): void {
+        if(!$isPublicGymnasium) {
+            $this->assignPrimarySchoolAsPublicSchool('90001');
+        }
+
+        $settingsManager = self::getContainer()->get(SettingsManagerInterface::class);
+        $settings = $settingsManager->get(ProfileSettings::class);
+        $settings->lockPublicSchoolIfDistanceIsConfirmed = true;
+        $settings->lockDistanceToPublicSchoolIfConfirmed = true;
+        $settingsManager->save();
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', sprintf('/profile/%s', $this->findStudent('90001')->getUuid()));
+
+        self::assertSelectorCount($isPublicGymnasium ? 1 : 0, 'select[name="student[publicSchool]"][disabled]');
+        self::assertSelectorCount($isPublicGymnasium ? 1 : 0, 'input[name="student[distanceToPublicSchool]"][disabled]');
+    }
+
+    public function testProfileWithOtherSchoolThanPublicGymnasiumIsIncomplete(): void {
+        $this->assignPrimarySchoolAsPublicSchool('90001');
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', '/profile');
+        self::assertSelectorTextContains('body', 'kein öffentliches Gymnasium');
+
+        $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));
+        self::assertResponseRedirects('http://localhost/orders');
+    }
+
+    /**
+     * Only public gymnasiums count as nearest public school. Schools imported before their school form was known stay
+     * selectable until the next import of the schools.
+     */
+    public function testOnlyPublicGymnasiumsCanBeChosenAsPublicSchool(): void {
+        $withoutSchoolForm = new School()->setSchoolNumber(990005)->setName('Gymnasium ohne Schulform')->setAddress('Schulweg 5')->setCity('Alsdorf');
+        $this->em()->persist(new School()->setSchoolNumber(990003)->setName('Grundschule Alsdorf')->setAddress('Schulweg 3')->setCity('Alsdorf')->setSchoolForm('02')->setIsPublic(true));
+        $this->em()->persist(new School()->setSchoolNumber(990004)->setName('Privatgymnasium Alsdorf')->setAddress('Schulweg 4')->setCity('Alsdorf')->setSchoolForm(School::GymnasiumSchoolForm)->setIsPublic(false));
+        $this->em()->persist($withoutSchoolForm);
+        $this->em()->flush();
+
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/profile/%s', $this->findStudent('90001')->getUuid()));
+        self::assertResponseIsSuccessful();
+
+        $schools = $crawler->filter('select[name="student[publicSchool]"] option[value!=""]')->each(fn($option) => $option->attr('value'));
+        $this->assertSame([ (string)$withoutSchoolForm->getId(), (string)$this->findStudent('90001')->getPublicSchool()->getId() ], $schools);
     }
 }

@@ -57,6 +57,12 @@ readonly class SvwsGitHubSchoolsImporter {
             $school->setName($record['ABez1']);
             $school->setAddress($record['Strasse'] ?? null);
             $school->setCity($record['Ort'] ?? null);
+            $school->setSchoolForm(empty($record['SF']) ? null : $record['SF']);
+            $school->setIsPublic(match($record['OeffPri'] ?? null) {
+                '1' => true,
+                '2' => false,
+                default => null
+            });
 
             if(is_numeric($record['PLZ'])) {
                 $school->setPlz(intval($record['PLZ']));

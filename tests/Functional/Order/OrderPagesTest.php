@@ -221,6 +221,197 @@ class OrderPagesTest extends FunctionalTestCase {
         $this->assertSame('90002', $this->em()->find(Order::class, $id)->getSiblings()->first()->getStudentAtSchool()?->getExternalId());
     }
 
+    /**
+     * Parents confirm the siblings of an order, so the order of a younger sibling lists the student, too.
+     */
+    public function testStudentIsAddedToOrderOfListedSibling(): void {
+        $erik = $this->createOrder('90001', null)->getId();
+
+        $this->submitPlaceForm('90002');
+
+        $this->assertSame([ '90002' ], $this->siblingsAtSchool($erik));
+        $this->assertSame('1. Kind', $this->em()->find(Order::class, $erik)->getTicket()->getName());
+    }
+
+    /**
+     * The ticket of an older sibling is assigned again, as it depends on the siblings listed.
+     */
+    public function testTicketOfListedSiblingIsAssignedAgain(): void {
+        $lena = $this->createOrder('90002', null)->getId();
+        $this->assertSame('1. Kind', $this->em()->find(Order::class, $lena)->getTicket()->getName());
+
+        $this->submitPlaceForm('90001');
+
+        $this->assertSame([ '90001' ], $this->siblingsAtSchool($lena));
+        $this->assertSame('2. Kind', $this->em()->find(Order::class, $lena)->getTicket()->getName());
+    }
+
+    /**
+     * A sibling listed from their former school is replaced, so that they count once.
+     */
+    public function testFormerSiblingAtOtherSchoolIsReplacedInOrderOfListedSibling(): void {
+        $erik = $this->createOrder('90001', null)->getId();
+        $this->addAsSiblingAtOtherSchool($erik, '90002');
+
+        $this->submitPlaceForm('90002');
+
+        $this->assertSame([ '90002' ], $this->siblingsAtSchool($erik));
+        $this->assertCount(1, $this->em()->find(Order::class, $erik)->getSiblings());
+    }
+
+    /**
+     * Children at the same address need not be siblings, so only siblings listed in the order count.
+     */
+    public function testOrderOfSiblingNotListedIsNotChanged(): void {
+        $erik = $this->createOrder('90001', null)->getId();
+
+        $this->submitPlaceForm('90002', removeSiblings: true);
+
+        $this->assertSame([ ], $this->siblingsAtSchool($erik));
+    }
+
+    public function testOrderOfSiblingPlacedByOtherAccountIsNotChanged(): void {
+        $erik = $this->createOrder('90001', null)->getId();
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET created_by = ? WHERE id = ?', [ 'admin@example.com', $erik ]);
+
+        $this->submitPlaceForm('90002');
+
+        $this->assertSame([ ], $this->siblingsAtSchool($erik));
+    }
+
+    public function testStudentIsAddedToOrderOfListedSiblingWhenEditing(): void {
+        $erik = $this->createOrder('90001', null)->getId();
+        $lena = $this->createOrder('90002', null)->getId();
+
+        $this->submitEditFormWithSibling($lena, '90001');
+
+        self::assertResponseRedirects();
+        $this->assertSame([ '90001' ], $this->siblingsAtSchool($lena));
+        $this->assertSame([ '90002' ], $this->siblingsAtSchool($erik));
+    }
+
+    /**
+     * The account which placed the orders counts, even if the other parent changes one of them.
+     */
+    public function testStudentIsAddedToOrderOfListedSiblingWhenOtherParentEdits(): void {
+        $erik = $this->createOrder('90001', null)->getId();
+        $lena = $this->createOrder('90002', null)->getId();
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET created_by = ?', [ 'api@example.com' ]);
+
+        $this->submitEditFormWithSibling($lena, '90001');
+
+        self::assertResponseRedirects();
+        $this->assertSame([ '90002' ], $this->siblingsAtSchool($erik));
+    }
+
+    /**
+     * The school may remove a student from the order of a sibling. That must last if parents change something else in the
+     * order of the student.
+     */
+    public function testStudentRemovedBySchoolDoesNotComeBackWhenEditing(): void {
+        $erik = $this->createOrder('90001', null)->getId();
+        $lena = $this->createOrder('90002', '90001')->getId();
+
+        $this->submitEditForm($lena, [ 'order[iban]' => self::OTHER_IBAN ]);
+
+        self::assertResponseRedirects();
+        $this->assertSame([ ], $this->siblingsAtSchool($erik));
+    }
+
+    /**
+     * A student may be assigned to the accounts of both parents. The orders of an account stay consistent, regardless of
+     * which of them changes one.
+     */
+    public function testOrdersPlacedByOtherParentAreUpdated(): void {
+        $erik = $this->createOrder('90001', '90002')->getId();
+        $lena = $this->createOrder('90002', '90001');
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET created_by = ?', [ 'api@example.com' ]);
+
+        $this->removeOrder($lena);
+
+        $this->assertSame([ ], $this->siblingsAtSchool($erik));
+    }
+
+    /**
+     * A sibling removed from an order is removed from the order of that sibling as well, so that it does not come back
+     * and the ticket of the sibling is assigned again.
+     */
+    public function testSiblingRemovedFromOrderIsRemovedFromOrderOfSibling(): void {
+        $erik = $this->createOrder('90001', '90002')->getId();
+        $lena = $this->createOrder('90002', '90001')->getId();
+        $this->assertSame('2. Kind', $this->em()->find(Order::class, $lena)->getTicket()->getName());
+
+        $this->submitEditFormWithoutSiblings($erik);
+
+        self::assertResponseRedirects();
+        $this->assertSame([ ], $this->siblingsAtSchool($erik));
+        $this->assertSame([ ], $this->siblingsAtSchool($lena));
+        $this->assertSame('1. Kind', $this->em()->find(Order::class, $lena)->getTicket()->getName());
+    }
+
+    public function testSiblingRemovedFromOrderPlacedByOtherAccountIsKept(): void {
+        $erik = $this->createOrder('90001', '90002')->getId();
+        $lena = $this->createOrder('90002', '90001')->getId();
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET created_by = ? WHERE id = ?', [ 'admin@example.com', $lena ]);
+
+        $this->submitEditFormWithoutSiblings($erik);
+
+        self::assertResponseRedirects();
+        $this->assertSame([ '90001' ], $this->siblingsAtSchool($lena));
+    }
+
+    /**
+     * The school may have listed the student in the order of the sibling only.
+     */
+    public function testRemovedOrderIsRemovedFromOrderOfSiblingItDoesNotList(): void {
+        $other = $this->createOrder('90001', '90002', '-2 years')->getId();
+        $erik = $this->createOrder('90001', '90002')->getId();
+        $lena = $this->createOrder('90002', null);
+
+        $this->removeOrder($lena);
+
+        $this->assertSame([ ], $this->siblingsAtSchool($erik));
+        $this->assertSame([ '90002' ], $this->siblingsAtSchool($other));
+    }
+
+    public function testRemovedOrderIsRemovedFromOrderOfSibling(): void {
+        $erik = $this->createOrder('90001', '90002')->getId();
+        $lena = $this->createOrder('90002', '90001');
+
+        $this->removeOrder($lena);
+
+        $this->assertSame([ ], $this->siblingsAtSchool($erik));
+    }
+
+    /**
+     * Changing one order may change those of the siblings, which parents would not notice otherwise.
+     */
+    public function testParentsSeeWhichOrdersOfSiblingsChanged(): void {
+        $erik = $this->createOrder('90001', null)->getId();
+
+        $this->submitPlaceForm('90002');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('.bs-callout-info', 'Die Bestellung von Erik wurde angepasst.');
+
+        $lena = $this->em()->getRepository(Order::class)->findOneBy([ 'firstname' => 'Lena' ]);
+        $this->submitEditForm($lena->getId(), [ 'order[iban]' => self::OTHER_IBAN ]);
+        $this->client->followRedirect();
+        self::assertSelectorTextNotContains('body', 'wurde angepasst');
+
+        $this->submitEditFormWithoutSiblings($erik);
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('.bs-callout-info', 'Die Bestellung von Lena wurde angepasst.');
+    }
+
+    public function testRemovingOrderNamesChangedOrdersOfSiblings(): void {
+        $this->createOrder('90001', '90002');
+
+        $this->removeOrder($this->createOrder('90002', '90001'));
+        $this->client->followRedirect();
+
+        self::assertSelectorTextContains('.bs-callout-info', 'Die Bestellung von Erik wurde angepasst.');
+    }
+
     public function testInvalidIbanIsReported(): void {
         $id = $this->createOrder()->getId();
 
@@ -341,15 +532,8 @@ class OrderPagesTest extends FunctionalTestCase {
     public function testRemoveOrder(): void {
         $order = $this->createOrder();
 
-        $this->login('eltern@example.com');
-        $crawler = $this->client->request('GET', sprintf('/orders/%s/remove', $order->getUuid()));
-        self::assertResponseIsSuccessful();
+        $this->removeOrder($order);
 
-        $form = $crawler->filter('form[name="confirm"]')->form();
-        $form['confirm[group_general][confirm]']->tick();
-        $this->client->submit($form);
-
-        self::assertResponseRedirects('/orders');
         $this->assertSame(0, $this->em()->getRepository(Order::class)->count());
     }
 
@@ -408,6 +592,96 @@ class OrderPagesTest extends FunctionalTestCase {
 
         $this->client->request('GET', sprintf('/orders/%s/%s', $current, $page));
         self::assertResponseIsSuccessful();
+    }
+
+    private function submitPlaceForm(string $externalId, bool $removeSiblings = false): void {
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent($externalId)->getUuid()));
+        self::assertResponseIsSuccessful();
+
+        $form = $crawler->filter('form[name="order"]')->form([
+            'order[depositorFirstname]' => 'Erika',
+            'order[depositorLastname]' => 'Mustermann',
+            'order[depositorBirthday]' => '1980-01-01',
+            'order[depositorStreet]' => 'Lindenweg',
+            'order[depositorHouseNumber]' => '4',
+            'order[depositorPlz]' => '52146',
+            'order[depositorCity]' => 'Würselen',
+            'order[depositorCountry]' => (string)$this->em()->getRepository(Country::class)->findOneBy([ 'isoCode' => 'DE' ])->getId(),
+            'order[depositorPhoneNumber]' => '02405 1234567',
+            'order[depositorEmail]' => 'erika@example.com',
+            'order[iban]' => self::IBAN
+        ]);
+
+        foreach(array_keys($form->all()) as $name) {
+            if($removeSiblings && str_starts_with($name, 'order[siblings]')) {
+                $form->remove($name);
+            } elseif(str_ends_with($name, '[confirm]')) {
+                $form[$name]->tick();
+            }
+        }
+
+        $this->client->submit($form);
+        self::assertResponseRedirects('/orders');
+        $this->em()->clear();
+    }
+
+    /**
+     * @return string[]
+     */
+    private function siblingsAtSchool(int $id): array {
+        $this->em()->clear();
+
+        return array_values(array_filter($this->em()->find(Order::class, $id)->getSiblings()->map(fn(StudentSibling $sibling) => $sibling->getStudentAtSchool()?->getExternalId())->toArray()));
+    }
+
+    private function removeOrder(Order $order): void {
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/%s/remove', $order->getUuid()));
+        self::assertResponseIsSuccessful();
+
+        $form = $crawler->filter('form[name="confirm"]')->form();
+        $form['confirm[group_general][confirm]']->tick();
+        $this->client->submit($form);
+
+        self::assertResponseRedirects('/orders');
+    }
+
+    private function submitEditFormWithSibling(int $id, string $externalId): void {
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/%s/edit', $this->fetchOrderRow($id)['uuid']));
+        self::assertResponseIsSuccessful();
+
+        $form = $crawler->filter('form[name="order"]')->form();
+        $form['order[confirm]']->tick();
+
+        $sibling = $this->findStudent($externalId);
+        $values = $form->getPhpValues();
+        $values['order']['siblings'] = [
+            [
+                'studentAtSchool' => (string)$sibling->getId(),
+                'firstname' => $sibling->getFirstname(),
+                'lastname' => $sibling->getLastname(),
+                'birthday' => $sibling->getBirthday()->format('Y-m-d'),
+                'confirm' => '1'
+            ]
+        ];
+        $this->client->request('POST', $form->getUri(), $values);
+    }
+
+    private function submitEditFormWithoutSiblings(int $id): void {
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/%s/edit', $this->fetchOrderRow($id)['uuid']));
+        self::assertResponseIsSuccessful();
+
+        $form = $crawler->filter('form[name="order"]')->form();
+        foreach(array_keys($form->all()) as $name) {
+            if(str_starts_with($name, 'order[siblings]')) {
+                $form->remove($name);
+            }
+        }
+        $form['order[confirm]']->tick();
+        $this->client->submit($form);
     }
 
     /**

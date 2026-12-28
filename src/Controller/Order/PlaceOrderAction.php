@@ -9,6 +9,7 @@ use App\Entity\StudentSibling;
 use App\Entity\User;
 use App\Form\OrderType;
 use App\Order\OrderFiller;
+use App\Order\SiblingOrderUpdater;
 use App\Repository\OrderRepositoryInterface;
 use App\Security\Voter\OrderVoter;
 use App\Settings\OrderSettings;
@@ -23,10 +24,13 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 class PlaceOrderAction extends AbstractController {
 
+    use ChangedSiblingOrdersTrait;
+
     public function __construct(
         private readonly OrderRepositoryInterface $orderRepository,
         private readonly OrderSettings $orderSettings,
-        private readonly OrderFiller $orderFiller
+        private readonly OrderFiller $orderFiller,
+        private readonly SiblingOrderUpdater $siblingOrderUpdater
     ) { }
 
 
@@ -50,6 +54,7 @@ class PlaceOrderAction extends AbstractController {
         $this->orderFiller->copyConfirmations($order);
         $this->addSiblings($order, $user, $this->orderSettings->school);
         $orderDataWasTakenFrom = $this->addRecentOrSiblingData($order, $user);
+        $previousSiblings = $this->siblingOrderUpdater->getSiblingsAtSchool($order);
 
         $form = $this->createForm(OrderType::class, $order, [
             'exclude_student' => $student,
@@ -58,8 +63,10 @@ class PlaceOrderAction extends AbstractController {
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
+            $changedOrders = $this->siblingOrderUpdater->updateOrdersOfSiblings($order, $user->getUserIdentifier(), $previousSiblings);
             $this->orderRepository->persist($order);
             $this->addFlash('success', 'orders.place.success');
+            $this->addFlashForChangedSiblingOrders($changedOrders);
 
             return $this->redirectToRoute('orders');
         }
