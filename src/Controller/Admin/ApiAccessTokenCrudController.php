@@ -38,6 +38,9 @@ class ApiAccessTokenCrudController extends AbstractCrudController
                 ->renderAsSwitch(false),
             BooleanField::new('canCreateAndDelete', 'Darf anlegen und löschen')
                 ->setHelp('Gilt nur zusammen mit „Darf schreiben“.')
+                ->renderAsSwitch(false),
+            BooleanField::new('canChangeSettings', 'Darf Einstellungen ändern')
+                ->setHelp('Bestellschuljahr, Zeiträume, Stichtag und Mindestentfernungen. Gilt nur zusammen mit „Darf schreiben“.')
                 ->renderAsSwitch(false)
         ];
     }

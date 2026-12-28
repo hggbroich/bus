@@ -82,6 +82,7 @@ settings:
 
     orders:
         label: Bestellungen-Einstellungen
+        continuation_running: Nicht gespeichert, denn die Fortschreibung läuft noch. Solange lässt sich nur ändern, was sie nicht betrifft, etwa der Prüfzeitraum.
         status:
             label: Schüler-Status
             help: Nur für Schülerinnen und Schüler mit einem der hier definierten Status kann ein Ticket bestellt werden. Der Status muss so geschrieben sein wie in der Schülerliste, z. B. Aktive. Ohne Eintrag gibt es keine Einschränkung.

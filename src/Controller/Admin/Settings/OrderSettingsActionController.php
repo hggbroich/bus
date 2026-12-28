@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin\Settings;
 
+use App\Order\Continuation\ContinuationSettingsLock;
 use App\Settings\OrderSettings;
 use App\Ticket\TicketManager;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
@@ -21,7 +22,8 @@ class OrderSettingsActionController extends AbstractController {
     public function __construct(private readonly SettingsManagerInterface $settingsManager,
                                 private readonly SettingsFormFactoryInterface $formFactory,
                                 private readonly AdminUrlGenerator $adminUrlGenerator,
-                                private readonly TicketManager $ticketManager) {
+                                private readonly TicketManager $ticketManager,
+                                private readonly ContinuationSettingsLock $continuationSettingsLock) {
 
     }
 
@@ -33,7 +35,11 @@ class OrderSettingsActionController extends AbstractController {
         $form = $builder->getForm();
 
         $form->handleRequest($request);
-        if ($form->isSubmitted() && $form->isValid()) {
+        $isValid = $form->isSubmitted() && $form->isValid();
+
+        if($isValid && $this->continuationSettingsLock->forbids($this->settingsManager->get(OrderSettings::class), $settings)) {
+            $this->addFlash('danger', 'settings.orders.continuation_running');
+        } else if($isValid) {
             $this->settingsManager->mergeTemporaryCopy($settings);
             $this->settingsManager->save($settings);
 
