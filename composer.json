@@ -10,6 +10,7 @@
         "ext-sodium": "*",
         "ext-zip": "*",
         "ext-zlib": "*",
+        "api-platform/symfony": "^5.1",
         "damienharper/auditor-bundle": "^6.3",
         "doctrine/dbal": "^4.6.0",
         "doctrine/doctrine-bundle": "^3.4.2",

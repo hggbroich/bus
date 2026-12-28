@@ -11,4 +11,9 @@ class CountryRepository extends AbstractRepository implements CountryRepositoryI
     public function findAll(): array {
         return $this->em->getRepository(Country::class)->findAll();
     }
+
+    #[Override]
+    public function findOneByIsoCode(string $isoCode): ?Country {
+        return $this->em->getRepository(Country::class)->findOneBy([ 'isoCode' => $isoCode ]);
+    }
 }

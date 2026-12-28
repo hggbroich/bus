@@ -8,6 +8,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
@@ -32,7 +33,9 @@ class ApiAccessTokenCrudController extends AbstractCrudController
     public function configureFields(string $pageName): iterable {
         return [
             AssociationField::new('user', 'Benutzer'),
-            TextField::new('description', 'Beschreibung')
+            TextField::new('description', 'Beschreibung'),
+            BooleanField::new('canWrite', 'Darf schreiben')
+                ->renderAsSwitch(false)
         ];
     }
 }

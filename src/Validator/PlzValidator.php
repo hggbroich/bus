@@ -46,6 +46,7 @@ class PlzValidator extends ConstraintValidator {
             $this->context
                 ->buildViolation($constraint->message)
                 ->setParameter('{{ code }}', $value)
+                ->setCode(Plz::OUTSIDE_AREA_ERROR)
                 ->addViolation();
         }
     }

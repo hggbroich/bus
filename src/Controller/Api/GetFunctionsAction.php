@@ -2,6 +2,7 @@
 
 namespace App\Controller\Api;
 
+use App\Security\Voter\ApiWriteVoter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
@@ -21,7 +22,8 @@ class GetFunctionsAction extends AbstractController {
         'readSingleRecords' => 'ROLE_USER',
         'readProducts' => 'ROLE_USER',
         'readOrderSettings' => 'ROLE_USER',
-        'readOrderCheck' => 'ROLE_USER'
+        'readOrderCheck' => 'ROLE_USER',
+        'changeOrders' => ApiWriteVoter::WRITE
     ];
 
     #[Route('/api/functions', methods: [ 'GET' ])]

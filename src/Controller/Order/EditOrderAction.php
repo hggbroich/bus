@@ -2,6 +2,8 @@
 
 namespace App\Controller\Order;
 
+use App\Api\Checksum;
+use App\Doctrine\LockingTransaction;
 use App\Entity\Order;
 use App\Form\OrderType;
 use App\Order\OrderFiller;
@@ -9,6 +11,7 @@ use App\Order\SiblingOrderUpdater;
 use App\Repository\OrderRepositoryInterface;
 use App\Security\Voter\OrderVoter;
 use App\Settings\OrderSettings;
+use Doctrine\DBAL\Exception\RetryableException;
 use SchulIT\CommonBundle\Http\Attribute\ForbiddenRedirect;
 use SchulIT\CommonBundle\Http\Attribute\NotFoundRedirect;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
@@ -30,9 +33,45 @@ class EditOrderAction extends AbstractController {
         OrderRepositoryInterface $orderRepository,
         OrderSettings $orderSettings,
         OrderFiller $orderFiller,
-        SiblingOrderUpdater $siblingOrderUpdater
+        SiblingOrderUpdater $siblingOrderUpdater,
+        Checksum $checksum,
+        LockingTransaction $transaction
     ): Response {
         $this->denyAccessUnlessGranted(OrderVoter::EDIT, $order);
+
+        if(!$request->isMethod('POST')) {
+            return $this->editOrder($order, $request, $orderRepository, $orderFiller, $siblingOrderUpdater, $checksum);
+        }
+
+        try {
+            // The order stays locked from comparing the checksum to saving, so no change slips in between
+            return $transaction->run(function() use($order, $request, $orderRepository, $orderFiller, $siblingOrderUpdater, $checksum): Response {
+                if($orderRepository->findOneByIdForUpdate($order->getId()) === null) {
+                    throw $this->createNotFoundException();
+                }
+
+                return $this->editOrder($order, $request, $orderRepository, $orderFiller, $siblingOrderUpdater, $checksum);
+            });
+        } catch(RetryableException) {
+            $this->addFlash('error', 'orders.edit.locked');
+
+            return $this->redirectToRoute('edit_order', [
+                'uuid' => $order->getUuid()
+            ]);
+        }
+    }
+
+    private function editOrder(Order $order, Request $request, OrderRepositoryInterface $orderRepository, OrderFiller $orderFiller, SiblingOrderUpdater $siblingOrderUpdater, Checksum $checksum): Response {
+        $currentChecksum = $checksum->forOrder($order);
+
+        // The form sends all fields back, so an outdated one would undo what the school changed in the meantime.
+        if($request->isMethod('POST') && $request->request->getString('checksum') !== $currentChecksum) {
+            $this->addFlash('error', 'orders.edit.outdated');
+
+            return $this->redirectToRoute('edit_order', [
+                'uuid' => $order->getUuid()
+            ]);
+        }
 
         // The order keeps the data of the child it was placed with, which the school may have corrected in the order
         // itself. Changes of the profile reach the next order.
@@ -60,6 +99,7 @@ class EditOrderAction extends AbstractController {
         return $this->render('orders/edit.html.twig', [
             'form' => $form->createView(),
             'order' => $order,
+            'checksum' => $currentChecksum,
             'student' => $order->getStudent(),
             'confirmations' => $order->getConfirmations()
         ]);

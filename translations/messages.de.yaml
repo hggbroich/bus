@@ -237,6 +237,8 @@ orders:
         label: Bestellung bearbeiten
         submit: Bestellung speichern
         success: Die Bestellung wurde erfolgreich aktualisiert.
+        outdated: Die Bestellung wurde inzwischen geändert. Ihre Eingaben wurden nicht gespeichert. Bitte prüfen Sie die Angaben und speichern Sie erneut.
+        locked: Die Bestellung wird gerade geändert. Ihre Eingaben wurden nicht gespeichert. Bitte versuchen Sie es gleich noch einmal.
 
     remove:
         label: Bestellung löschen

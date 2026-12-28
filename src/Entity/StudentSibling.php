@@ -35,10 +35,12 @@ class StudentSibling implements Stringable {
 
     #[ORM\Column(type: Types::STRING, nullable: true)]
     #[Assert\NotBlank]
+    #[Assert\Length(max: 255)]
     private string|null $firstname = null;
 
     #[ORM\Column(type: Types::STRING, nullable: true)]
     #[Assert\NotBlank]
+    #[Assert\Length(max: 255)]
     private string|null $lastname = null;
 
     #[ORM\Column(type: Types::DATE_MUTABLE, nullable: true)]

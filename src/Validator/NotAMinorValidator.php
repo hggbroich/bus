@@ -35,6 +35,7 @@ class NotAMinorValidator extends ConstraintValidator {
         if($diff->invert === 1 || $diff->y < $this->orderSettings->legalAge) {
             $this->context->buildViolation($constraint->message)
                 ->setParameter('{{ date }}', $this->orderSettings->effectiveDate->format($this->translator->trans('date.format')))
+                ->setCode(NotAMinor::IS_A_MINOR_ERROR)
                 ->addViolation();
         }
     }

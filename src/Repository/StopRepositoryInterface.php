@@ -15,6 +15,8 @@ interface StopRepositoryInterface extends TransactionalRepositoryInterface {
      */
     public function findAllExternal(): array;
 
+    public function findOneByExternalId(string $externalId): ?Stop;
+
     public function persist(Stop $stop): void;
 
     public function remove(Stop $stop): void;

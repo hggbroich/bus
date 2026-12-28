@@ -2,6 +2,7 @@
 
 namespace App\Tests\Functional\Admin;
 
+use App\Entity\ApiAccessToken;
 use App\Entity\Order;
 use App\Entity\User;
 use App\Import\Cities\OpenPlzApiClient;
@@ -410,6 +411,8 @@ class AdminPagesTest extends FunctionalTestCase {
         $this->assertSame(1, preg_match('/Neues Token: ([0-9a-f]{64})/', $this->client->getResponse()->getContent(), $match));
         $token = $match[1];
 
+        $this->assertSame(0, (int)$this->em()->getConnection()->fetchOne('SELECT can_write FROM api_access_token WHERE description = ?', [ 'Neues Token' ]));
+
         $this->client->request('GET', '/api/students', server: [ 'HTTP_AUTHORIZATION' => sprintf('Bearer %s', $token) ]);
         self::assertResponseIsSuccessful();
     }
@@ -427,6 +430,19 @@ class AdminPagesTest extends FunctionalTestCase {
         self::assertResponseIsSuccessful();
         $this->assertStringNotContainsString(self::API_TOKEN, $this->client->getResponse()->getContent());
         $this->assertStringNotContainsString($row['access_token_hash'], $this->client->getResponse()->getContent());
+    }
+
+    public function testApiAccessTokenCanBeAllowedToWrite(): void {
+        $id = $this->em()->getRepository(ApiAccessToken::class)->findOneBy([ 'accessTokenHash' => ApiAccessToken::hash(self::API_TOKEN) ])->getId();
+
+        $crawler = $this->client->request('GET', sprintf('/admin/api-access-token/%d/edit', $id));
+        $form = $crawler->filter('form[name="ApiAccessToken"]')->form();
+        $form['ApiAccessToken[canWrite]']->tick();
+        $this->client->submit($form);
+        self::assertResponseRedirects();
+
+        $this->em()->clear();
+        $this->assertTrue($this->em()->find(ApiAccessToken::class, $id)->canWrite());
     }
 
     public function testSaveAppSettings(): void {
