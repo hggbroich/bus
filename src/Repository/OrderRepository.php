@@ -23,16 +23,15 @@ class OrderRepository extends AbstractRepository implements OrderRepositoryInter
     }
 
     #[Override]
-    public function findForStudentInRange(Student $student, DateTime $start, DateTime $end): ?Order {
+    public function findForStudentInSchoolYear(Student $student, int $schoolYear): ?Order {
         return $this->em->createQueryBuilder()
             ->select(['o', 's'])
             ->from(Order::class, 'o')
             ->join('o.student', 's')
             ->where('s.id = :student')
-            ->andWhere('o.createdAt BETWEEN :start AND :end')
+            ->andWhere('o.schoolYear = :schoolYear')
             ->setParameter('student', $student)
-            ->setParameter('start', $start)
-            ->setParameter('end', $end)
+            ->setParameter('schoolYear', $schoolYear)
             ->setMaxResults(1)
             ->getQuery()
             ->getOneOrNullResult();
@@ -104,6 +103,18 @@ class OrderRepository extends AbstractRepository implements OrderRepositoryInter
             ->where('o.createdAt BETWEEN :start AND :end')
             ->setParameter('start', $start)
             ->setParameter('end', $end)
+            ->getQuery()
+            ->getResult();
+    }
+
+    #[Override]
+    public function findAllInSchoolYear(int $schoolYear): array {
+        return $this->em->createQueryBuilder()
+            ->select(['o', 's'])
+            ->from(Order::class, 'o')
+            ->leftJoin('o.student', 's')
+            ->where('o.schoolYear = :schoolYear')
+            ->setParameter('schoolYear', $schoolYear)
             ->getQuery()
             ->getResult();
     }

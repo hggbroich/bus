@@ -13,14 +13,15 @@ readonly class ContinueOrderManager {
 
     }
 
+    /**
+     * Late orders of a school year may be placed while the window for the next one is open, so the school year of the
+     * orders decides which ones are continued, not the date they were placed.
+     */
     public function continueOrders(ContinueOrdersRequest $request): int {
-        $orders = $this->orderRepository->findAllRange(
-            $request->windowStart,
-            $request->windowEnd
-        );
+        $orders = $this->orderRepository->findAllInSchoolYear($request->schoolYear - 1);
 
         foreach($orders as $order) {
-            $message = new ContinueOrderMessage($order->getId(), $request->excludeGrades);
+            $message = new ContinueOrderMessage($order->getId(), $request->excludeGrades, $request->schoolYear);
             $this->messageBus->dispatch($message);
         }
 

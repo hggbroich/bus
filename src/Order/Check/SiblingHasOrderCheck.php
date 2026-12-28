@@ -33,11 +33,7 @@ readonly class SiblingHasOrderCheck implements CheckInterface {
                 continue;
             }
 
-            $otherOrder = $this->orderRepository->findForStudentInRange(
-                $sibling->getStudentAtSchool(),
-                $this->orderSettings->checkWindowStart,
-                $this->orderSettings->checkWindowEnd
-            );
+            $otherOrder = $this->orderRepository->findForStudentInSchoolYear($sibling->getStudentAtSchool(), $order->getSchoolYear());
 
             if($otherOrder === null) {
                 $violations[] = new Violation(null, 'orders.checks.siblings_incomplete.message');

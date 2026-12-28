@@ -8,14 +8,18 @@
             <li>Die Stammdaten der Schülerinnen und Schüler sind auf dem aktuellsten Stand.</li>
             <li>Es wurde ein neues Bestellungsfenster erstellt und dieses Fenster ist bereits aktiv.</li>
             <li>Der Stichtag für die Altersberechnung ist für den neuen Zeitraum angepasst.</li>
+            <li>Das Bestellschuljahr ist auf das neue Schuljahr gesetzt.</li>
         </ul>
 
         <p>Wissenswert:</p>
 
         <ul class="mb-0">
+            {% if schoolYear is not null %}
+            <li>Fortgeschrieben werden die Bestellungen des Schuljahrs {{ (schoolYear - 1)|school_year }}. Die neuen Bestellungen gehören zum Schuljahr {{ schoolYear|school_year }}.</li>
+            {% endif %}
             <li>Die Bestellung wird dem Benutzer zugeordnet, der die bisherige Bestellung aufgegeben hat.</li>
             <li>Falls der Benutzer nicht mehr existiert, der die Bestellung aufgegeben hat, wird keine neue Bestellung erstellt. Die Eltern müssen dann wieder aktiv werden.</li>
-            <li>Die Operation kann mehrfach gestartet werden. Sofern es bereits eine Bestellung im aktuellen Zeitfenster gibt, wird keine neue Bestellung angelegt.</li>
+            <li>Die Operation kann mehrfach gestartet werden. Sofern es für das neue Schuljahr bereits eine Bestellung gibt, wird keine neue Bestellung angelegt.</li>
             <li>Bevor eine neue Bestellung angelegt wird, wird - wie bei der manuellen Eingabe einer Bestellung - geprüft, ob dies möglich ist. Es gelten alle Regeln, die für Eltern gelten (bspw. Entfernungen).</li>
         </ul>
     </div>

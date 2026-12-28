@@ -44,6 +44,13 @@ class OrderSettings {
     #[Assert\NotNull]
     public School|null $school = null;
 
+    /**
+     * The first year of the school year parents order for, so 2027 stands for 2027/28.
+     */
+    #[SettingsParameter(type: IntType::class, label: 'settings.orders.school_year.label', description: 'settings.orders.school_year.help', nullable: true)]
+    #[Assert\Range(min: 2000, max: 2099)]
+    public int|null $schoolYear = null;
+
     #[SettingsParameter(label: 'settings.orders.window.start.label', description: 'settings.orders.window.start.help', formType: DateType::class, nullable: true)]
     public DateTime|null $windowStart = null;
 

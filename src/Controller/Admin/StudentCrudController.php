@@ -207,6 +207,7 @@ class StudentCrudController extends AbstractCrudController
             BooleanField::new('sgb12')
                 ->setLabel('SGB12')
                 ->setRequired(false)
+                ->setHelp('Gilt auch für vorhandene Bestellungen des laufenden und jedes späteren Schuljahrs. Ein neues Schuljahr beginnt am 1. August.')
                 ->hideOnIndex(),
             FormField::addColumn(6),
             AssociationField::new('stop')

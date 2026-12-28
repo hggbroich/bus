@@ -46,7 +46,11 @@ class SaveOrderTest extends FunctionalTestCase {
 
     public function testTicketDependsOnOlderSiblings(): void {
         $this->assertSame('1. Kind', $this->createOrder('90001', '90002')->getTicket()->getName());
-        $this->assertSame('2. Kind', $this->createOrder('90002', '90001')->getTicket()->getName());
+        $lena = $this->createOrder('90002', '90001');
+        $this->assertSame('2. Kind', $lena->getTicket()->getName());
+
+        $this->em()->remove($lena);
+        $this->em()->flush();
         $this->assertSame('1. Kind', $this->createOrder('90002', null)->getTicket()->getName());
     }
 

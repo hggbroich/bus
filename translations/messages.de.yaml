@@ -88,6 +88,9 @@ settings:
         school:
             label: Schule
             help: Legt die eigene Schule fest.
+        school_year:
+            label: Bestellschuljahr
+            help: Schuljahr, für das Eltern bestellen und Bestellungen fortgeschrieben werden. Anzugeben ist das erste Jahr, also 2027 für das Schuljahr 2027/28.
         window:
             start:
                 label: Beginn Bestellungs-Zeitfenster
@@ -156,6 +159,7 @@ label:
     iban: IBAN
     bic: BIC
     ticket: Ticket
+    school_year: Schuljahr
 
     status: Status
     birthday: Geburtsdatum
@@ -209,7 +213,7 @@ orders:
     not_found: Die angeforderte Bestellung wurde nicht gefunden.
     window:
         not_set: Aktuell können keine Bestellungen erstellt werden.
-        info: Bestellungen können bis zum %end% erstellt, bearbeitet und gelöscht werden.
+        info: Bestellungen für das Schuljahr %school_year% können bis zum %end% erstellt, bearbeitet und gelöscht werden.
 
     place:
         label: Neue Bestellung

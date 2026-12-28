@@ -131,7 +131,7 @@ class OrderPagesTest extends FunctionalTestCase {
      * listed once, as the ticket depends on the number of siblings.
      */
     public function testSiblingsOfPreviousOrderAreAddedOnce(): void {
-        $this->createOrder(createdAt: '-1 year');
+        $this->createOrder(createdAt: '-1 year', schoolYear: 2025);
 
         $this->login('eltern@example.com');
         $crawler = $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));
@@ -142,7 +142,7 @@ class OrderPagesTest extends FunctionalTestCase {
     }
 
     public function testSchoolOfSiblingAtOtherSchoolIsTakenOver(): void {
-        $id = $this->createOrder(createdAt: '-1 year')->getId();
+        $id = $this->createOrder(createdAt: '-1 year', schoolYear: 2025)->getId();
         $school = $this->em()->getRepository(School::class)->findOneBy([ 'schoolNumber' => 990002 ]);
         $this->em()->find(Order::class, $id)->addSibling(
             new StudentSibling()
@@ -183,7 +183,7 @@ class OrderPagesTest extends FunctionalTestCase {
      * siblings.
      */
     public function testFormerSiblingAtOtherSchoolIsListedOnce(): void {
-        $id = $this->createOrder('90001', null, '-1 year')->getId();
+        $id = $this->createOrder('90001', null, '-1 year', 2025)->getId();
         $this->addAsSiblingAtOtherSchool($id, '90002');
 
         $this->login('eltern@example.com');
@@ -364,7 +364,7 @@ class OrderPagesTest extends FunctionalTestCase {
      * The school may have listed the student in the order of the sibling only.
      */
     public function testRemovedOrderIsRemovedFromOrderOfSiblingItDoesNotList(): void {
-        $other = $this->createOrder('90001', '90002', '-2 years')->getId();
+        $other = $this->createOrder('90001', '90002', '-2 years', 2025)->getId();
         $erik = $this->createOrder('90001', '90002')->getId();
         $lena = $this->createOrder('90002', null);
 
@@ -576,11 +576,11 @@ class OrderPagesTest extends FunctionalTestCase {
     }
 
     /**
-     * Orders of previous windows can only be viewed, even if a new window is open.
+     * Orders of previous school years can only be viewed, even while the window is open.
      */
     #[DataProvider('changingPages')]
-    public function testOrderOfPreviousWindowCannotBeChanged(string $page): void {
-        $previous = $this->createOrder(createdAt: '-1 year')->getUuid();
+    public function testOrderOfPreviousSchoolYearCannotBeChanged(string $page): void {
+        $previous = $this->createOrder(createdAt: '-1 year', schoolYear: 2025)->getUuid();
         $current = $this->createOrder('90002', '90001')->getUuid();
 
         $this->login('eltern@example.com');
@@ -592,6 +592,120 @@ class OrderPagesTest extends FunctionalTestCase {
 
         $this->client->request('GET', sprintf('/orders/%s/%s', $current, $page));
         self::assertResponseIsSuccessful();
+    }
+
+    /**
+     * An order placed while the window is open may belong to another school year, for example when the school adds a
+     * late order for the running school year. Parents can only view it.
+     */
+    #[DataProvider('changingPages')]
+    public function testOrderOfOtherSchoolYearPlacedInWindowCannotBeChanged(string $page): void {
+        $uuid = $this->createOrder(schoolYear: 2025)->getUuid();
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', sprintf('/orders/%s/%s', $uuid, $page));
+        self::assertResponseRedirects('http://localhost/orders');
+    }
+
+    /**
+     * An order of the school year parents order for can be changed while the window is open, even if it was placed
+     * before.
+     */
+    #[DataProvider('changingPages')]
+    public function testOrderOfSchoolYearPlacedBeforeWindowCanBeChanged(string $page): void {
+        $uuid = $this->createOrder(createdAt: '-1 year')->getUuid();
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', sprintf('/orders/%s/%s', $uuid, $page));
+        self::assertResponseIsSuccessful();
+    }
+
+    /**
+     * Parents may change an order only while the window is open.
+     */
+    #[DataProvider('changingPages')]
+    public function testOrderOfSchoolYearCannotBeChangedAfterWindow(string $page): void {
+        $uuid = $this->createOrder()->getUuid();
+        $settingsManager = self::getContainer()->get(SettingsManagerInterface::class);
+        $settingsManager->get(OrderSettings::class)->windowEnd = new DateTime('yesterday');
+        $settingsManager->save();
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', sprintf('/orders/%s/%s', $uuid, $page));
+        self::assertResponseRedirects('http://localhost/orders');
+    }
+
+    /**
+     * The form takes the data of an order of a sibling for the same school year, but not of another school year.
+     */
+    public function testDataIsTakenFromOrderOfSiblingForSameSchoolYear(): void {
+        $lena = $this->createOrder('90002', null, schoolYear: 2025)->getId();
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET depositor_firstname = ? WHERE id = ?', [ 'Erwin', $lena ]);
+        $this->em()->clear();
+
+        $this->assertNotSame('Erwin', $this->fetchDepositorFirstnameOfPlaceForm('90001'));
+
+        $this->em()->getConnection()->executeStatement('UPDATE `order` SET school_year = 2026, created_at = ? WHERE id = ?', [ new DateTime('-1 year')->format('Y-m-d H:i:s'), $lena ]);
+        $this->em()->clear();
+
+        $this->assertSame('Erwin', $this->fetchDepositorFirstnameOfPlaceForm('90001'));
+    }
+
+    public function testRemovedOrderIsNotRemovedFromOrderOfSiblingForOtherSchoolYear(): void {
+        $erik = $this->createOrder('90001', '90002', schoolYear: 2025)->getId();
+        $lena = $this->createOrder('90002', '90001');
+
+        $this->removeOrder($lena);
+
+        $this->assertSame([ '90002' ], $this->siblingsAtSchool($erik));
+    }
+
+    /**
+     * A student may have orders of two school years, which parents tell apart by the school year.
+     */
+    public function testParentsSeeSchoolYearOfEachOrder(): void {
+        $previous = $this->createOrder('90001', null, '-1 year', 2025)->getUuid();
+        $this->createOrder('90001', null);
+
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', '/orders');
+        $items = $crawler->filter('.list-group-item')->each(fn($item) => preg_replace('/\s+/', ' ', $item->text()));
+        $this->assertCount(2, $items);
+        $this->assertStringContainsString('Schuljahr 2026/27', $items[0]);
+        $this->assertStringContainsString('Schuljahr 2025/26', $items[1]);
+
+        $this->client->request('GET', sprintf('/orders/%s', $previous));
+        self::assertSelectorTextContains('body', '2025/26');
+    }
+
+    /**
+     * A student gets one order per school year, regardless of when the order was placed.
+     */
+    public function testOrderOfOtherSchoolYearDoesNotPreventOrder(): void {
+        $this->createOrder('90001', null, schoolYear: 2025);
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));
+        self::assertResponseIsSuccessful();
+    }
+
+    public function testOrderOfSchoolYearPlacedBeforeWindowPreventsOrder(): void {
+        $this->createOrder('90001', null, '-1 year');
+
+        $this->login('eltern@example.com');
+        $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent('90001')->getUuid()));
+        self::assertResponseRedirects('http://localhost/orders');
+    }
+
+    /**
+     * Only the order of a sibling for the same school year lists the student.
+     */
+    public function testOrderOfSiblingForOtherSchoolYearIsNotChanged(): void {
+        $erik = $this->createOrder('90001', null, schoolYear: 2025)->getId();
+
+        $this->submitPlaceForm('90002');
+
+        $this->assertSame([ ], $this->siblingsAtSchool($erik));
     }
 
     private function submitPlaceForm(string $externalId, bool $removeSiblings = false): void {
@@ -633,6 +747,14 @@ class OrderPagesTest extends FunctionalTestCase {
         $this->em()->clear();
 
         return array_values(array_filter($this->em()->find(Order::class, $id)->getSiblings()->map(fn(StudentSibling $sibling) => $sibling->getStudentAtSchool()?->getExternalId())->toArray()));
+    }
+
+    private function fetchDepositorFirstnameOfPlaceForm(string $externalId): string|null {
+        $this->login('eltern@example.com');
+        $crawler = $this->client->request('GET', sprintf('/orders/place/%s', $this->findStudent($externalId)->getUuid()));
+        self::assertResponseIsSuccessful();
+
+        return $crawler->filter('form[name="order"]')->form()['order[depositorFirstname]']->getValue();
     }
 
     private function removeOrder(Order $order): void {

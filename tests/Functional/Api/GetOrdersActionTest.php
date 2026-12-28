@@ -41,6 +41,7 @@ class GetOrdersActionTest extends ApiTestCase {
                 'id' => $id,
                 'uuid' => $order->getUuid(),
                 'student' => $this->expectedStudent($student),
+                'schoolYear' => 2026,
                 'firstname' => 'Erik',
                 'lastname' => 'Mustermann',
                 'birthday' => $this->expectedDate('2012-03-04'),

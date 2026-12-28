@@ -4,6 +4,7 @@ namespace App\Controller\Admin;
 
 use App\Entity\Order;
 use App\Entity\Student;
+use App\Entity\Ticket;
 use App\Export\Order\Exporter;
 use App\Export\Order\ExportRequest;
 use App\Export\Order\ExportRequestType;
@@ -23,6 +24,8 @@ use App\Order\Continuation\ContinueOrdersType;
 use App\Order\OrderFiller;
 use App\Order\SiblingOrderUpdater;
 use App\Repository\StudentRepositoryInterface;
+use App\Settings\OrderSettings;
+use App\UI\SchoolYearFormatter;
 use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
@@ -50,6 +53,8 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Symfony\Component\Validator\Constraints\Callback;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 #[IsGranted('ROLE_ORDER_ADMIN')]
@@ -63,6 +68,8 @@ class OrderCrudController extends AbstractCrudController
         private readonly OrderFiller $orderFiller,
         private readonly FareLevelSetter $fareLevelSetter,
         private readonly StudentRepositoryInterface $studentRepository,
+        private readonly OrderSettings $orderSettings,
+        private readonly SchoolYearFormatter $schoolYearFormatter,
         private readonly TranslatorInterface $translator,
         private readonly SiblingOrderUpdater $siblingOrderUpdater
     ) {
@@ -107,9 +114,26 @@ class OrderCrudController extends AbstractCrudController
         return [ 'Default' ];
     }
 
+    /**
+     * The export needs a ticket. The portal calculates one only for a new order of the school year parents order for, or
+     * when data the ticket depends on changes. The submitted school year counts, as it may change in the same form.
+     */
+    private function validateChosenTicket(Ticket|null $ticket, ExecutionContextInterface $context): void {
+        $order = $context->getRoot()->getData();
+
+        if($ticket !== null || !$order instanceof Order) {
+            return;
+        }
+
+        if($order->getId() !== null || $order->getSchoolYear() !== $this->orderSettings->schoolYear) {
+            $context->addViolation('Bitte ein Ticket auswählen.');
+        }
+    }
+
     public function configureFilters(Filters $filters): Filters {
         return $filters
             ->add('student')
+            ->add('schoolYear')
             ->add('ticket')
             ->add('createdAt')
             ->add('isIncorrect');
@@ -172,11 +196,26 @@ class OrderCrudController extends AbstractCrudController
     }
 
     public function configureFields(string $pageName): iterable {
+        // The portal calculates ticket and fare level only with the settings of the school year parents order for. A new
+        // order may be entered for another school year, so the fare level stays selectable until the order is saved.
+        $order = $this->getContext()?->getEntity()?->getInstance();
+        $isCalculated = $pageName !== Crud::PAGE_NEW && $order instanceof Order && $order->getSchoolYear() === $this->orderSettings->schoolYear;
+        $calculationHelp = fn(string $value): string => match(true) {
+            $isCalculated => '',
+            $pageName === Crud::PAGE_NEW => sprintf('Im Bestellschuljahr berechnet das Portal %s. Für andere Schuljahre bitte selbst auswählen.', $value),
+            default => sprintf('Das Portal berechnet %s nur für Bestellungen im Bestellschuljahr. Für dieses Schuljahr bitte selbst auswählen.', $value)
+        };
+
         return [
             FormField::addTab('Schülerdaten'),
-            FormField::addColumn(12),
+            FormField::addColumn(6),
             AssociationField::new('student', 'Schüler/Schülerin')
                 ->setDisabled(),
+
+            FormField::addColumn(6),
+            IntegerField::new('schoolYear', 'Schuljahr')
+                ->setHelp('Anzugeben ist das erste Jahr, also 2026 für das Schuljahr 2026/27.')
+                ->formatValue(fn(int|null $schoolYear): string|null => $schoolYear === null ? null : $this->schoolYearFormatter->format($schoolYear)),
 
             FormField::addColumn(6),
             TextField::new('firstname', 'Vorname'),
@@ -213,7 +252,9 @@ class OrderCrudController extends AbstractCrudController
             FormField::addTab('Informationen zum Ticket'),
 
             FormField::addColumn(6),
-            AssociationField::new('ticket', 'Ticket'),
+            AssociationField::new('ticket', 'Ticket')
+                ->setHelp($calculationHelp('das Ticket'))
+                ->setFormTypeOption('constraints', [ new Callback($this->validateChosenTicket(...)) ]),
 
             FormField::addColumn(6),
             TextField::new('busCompanyCustomerId', 'Kundennummer Busunternehmen'),
@@ -224,8 +265,10 @@ class OrderCrudController extends AbstractCrudController
 
             FormField::addColumn(6),
             AssociationField::new('fareLevel', 'Preisstufe')
-                ->setDisabled()
-                ->setHelp('Die Preisstufe wird automatisch anhand des Wohnortes des Kindes ermittelt und automatisch gesetzt. Bereits vorab ausgewählte Werte werden überschrieben.')
+                ->setDisabled($isCalculated)
+                ->setHelp($isCalculated
+                    ? 'Die Preisstufe wird automatisch anhand des Wohnortes des Kindes ermittelt und automatisch gesetzt. Bereits vorab ausgewählte Werte werden überschrieben.'
+                    : $calculationHelp('die Preisstufe'))
                 ->hideOnIndex(),
 
             FormField::addColumn(6),
@@ -234,6 +277,8 @@ class OrderCrudController extends AbstractCrudController
 
             FormField::addColumn(6),
             BooleanField::new('sgb12', 'SGB12')
+                ->setHelp('Bitte beim Schüler ändern. Das Portal übernimmt es in dessen Bestellungen für das laufende und das kommende Schuljahr.')
+                ->setDisabled()
                 ->hideOnIndex(),
 
             FormField::addTab('Kontodaten'),
@@ -382,6 +427,7 @@ class OrderCrudController extends AbstractCrudController
     #[AdminRoute('/export/bezreg')]
     public function exportBezReg(BezRegExporter $exporter, Request $request): BinaryFileResponse|Response {
         $exportRequest = new BezRegExportRequest();
+        $exportRequest->schoolYear = $this->orderSettings->schoolYear;
         $form = $this->createForm(BezRegExportRequestType::class, $exportRequest);
         $form->handleRequest($request);
 
@@ -444,6 +490,8 @@ class OrderCrudController extends AbstractCrudController
     #[AdminRoute('/continue')]
     public function continueOrders(Request $request, ContinueOrderManager $continueOrderManager): Response {
         $continueRequest = new ContinueOrdersRequest();
+        $continueRequest->schoolYear = $this->orderSettings->schoolYear;
+        $continueRequest->shownSchoolYear = $this->orderSettings->schoolYear;
         $form = $this->createForm(ContinueOrdersType::class, $continueRequest);
         $form->handleRequest($request);
 
@@ -457,6 +505,7 @@ class OrderCrudController extends AbstractCrudController
 
         return $this->render('admin/pages/orders/continue.html.twig', [
             'form' => $form->createView(),
+            'schoolYear' => $continueRequest->schoolYear,
             'header' => 'Bestellungen fortführen',
             'action' => 'Weiter'
         ]);
@@ -464,16 +513,21 @@ class OrderCrudController extends AbstractCrudController
 
     /**
      * The school office deletes an order for the parents, so the siblings are unlinked as on the pages of the parents.
+     * Parents delete orders of the school year they order for only. The school chooses the tickets of other school years,
+     * so their orders stay as they are.
      */
     #[Override]
     public function deleteEntity(EntityManagerInterface $entityManager, object $entityInstance): void {
-        $this->siblingOrderUpdater->removeFromOrdersOfSiblings($entityInstance);
+        if($entityInstance->getSchoolYear() === $this->orderSettings->schoolYear) {
+            $this->siblingOrderUpdater->removeFromOrdersOfSiblings($entityInstance);
+        }
 
         parent::deleteEntity($entityManager, $entityInstance);
     }
 
     public function createEntity(string $entityFqcn): object {
         $entity = parent::createEntity($entityFqcn);
+        $entity->setSchoolYear($this->orderSettings->schoolYear);
 
         $request = $this->requestStack->getMainRequest();
         $studentId = $request->query->get('student');

@@ -12,6 +12,7 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Misd\PhoneNumberBundle\Validator\Constraints\PhoneNumber;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Serializer\Attribute\Ignore;
 use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -23,6 +24,8 @@ use Stringable;
 #[Auditable]
 #[ORM\Entity]
 #[ORM\Table(name: '`order`')]
+#[ORM\UniqueConstraint(columns: [ 'student_id', 'school_year' ])]
+#[UniqueEntity(fields: [ 'student', 'schoolYear' ], message: 'Für dieses Kind gibt es in diesem Schuljahr bereits eine Bestellung.', errorPath: 'schoolYear')]
 class Order implements Stringable {
 
     use IdTrait;
@@ -31,6 +34,15 @@ class Order implements Stringable {
     #[ORM\ManyToOne(targetEntity: Student::class, inversedBy: 'orders')]
     #[ORM\JoinColumn(onDelete: 'CASCADE')]
     private Student $student;
+
+    /**
+     * The first year of the school year the order is for, so 2026 stands for 2026/27. The order keeps it, as the
+     * settings move on to the next school year.
+     */
+    #[ORM\Column(type: Types::INTEGER)]
+    #[Assert\NotNull]
+    #[Assert\Range(min: 2000, max: 2099)]
+    private int|null $schoolYear = null;
 
     #[ORM\Column(type: Types::STRING)]
     #[Assert\NotBlank]
@@ -216,6 +228,15 @@ class Order implements Stringable {
         return $this;
     }
 
+    public function getSchoolYear(): ?int {
+        return $this->schoolYear;
+    }
+
+    public function setSchoolYear(?int $schoolYear): Order {
+        $this->schoolYear = $schoolYear;
+        return $this;
+    }
+
     public function getFirstname(): string {
         return $this->firstname;
     }
@@ -286,6 +307,16 @@ class Order implements Stringable {
     public function setCity(?string $city): Order {
         $this->city = $city;
         return $this;
+    }
+
+    /**
+     * The import stores a missing house number as an empty text, which does not tell that the child has moved.
+     */
+    public function hasAddressOf(Student $student): bool {
+        return $this->street === $student->getStreet()
+            && $this->city === $student->getCity()
+            && (!$this->houseNumber || !$student->getHouseNumber() || $this->houseNumber === $student->getHouseNumber())
+            && ($this->plz === null || $student->getPlz() === null || $this->plz === $student->getPlz());
     }
 
     public function getBusCompanyCustomerId(): ?string {
@@ -606,6 +637,8 @@ class Order implements Stringable {
      */
     #[Override]
     public function __toString(): string {
-        return sprintf('%s, %s', $this->lastname ?? '', $this->firstname ?? '');
+        $schoolYear = $this->schoolYear === null ? '' : sprintf('%d/%02d', $this->schoolYear, ($this->schoolYear + 1) % 100);
+
+        return sprintf('%s, %s (%s)', $this->lastname ?? '', $this->firstname ?? '', $schoolYear);
     }
 }

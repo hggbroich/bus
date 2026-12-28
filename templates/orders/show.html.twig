@@ -96,6 +96,11 @@
                     </div>
 
                     <div class="col">
+                        <dt class="text-uppercase text-muted">{{ 'label.school_year'|trans }}</dt>
+                        <dd><i class="fas fa-graduation-cap"></i> {{ order.schoolYear|school_year }}</dd>
+                    </div>
+
+                    <div class="col">
                         <dt class="text-uppercase text-muted">{{ 'orders.show.created_by'|trans }}</dt>
                         <dd><i class="fas fa-user"></i> {{ order.createdBy }}</dd>
                     </div>

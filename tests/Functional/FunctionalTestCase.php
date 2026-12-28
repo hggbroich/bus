@@ -18,9 +18,11 @@ use App\Entity\StudentSibling;
 use App\Entity\Ticket;
 use App\Entity\TicketPaymentInterval;
 use App\Entity\User;
+use App\FareLevel\FareLevelSetter;
 use App\Settings\AppSettings;
 use App\Settings\OrderSettings;
 use App\Tests\Fixtures\EncryptionKeys;
+use App\Ticket\TicketManager;
 use DateTime;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
@@ -126,6 +128,7 @@ abstract class FunctionalTestCase extends WebTestCase {
         $orderSettings = $settingsManager->get(OrderSettings::class);
         $orderSettings->school = $school;
         $orderSettings->requiredStatusForOrder = [ '2' ];
+        $orderSettings->schoolYear = 2026;
         $orderSettings->windowStart = new DateTime('today')->modify('-30 days');
         $orderSettings->windowEnd = new DateTime('today')->modify('+30 days');
         $orderSettings->effectiveDate = new DateTime('2026-08-01');
@@ -183,11 +186,12 @@ abstract class FunctionalTestCase extends WebTestCase {
      * The order is loaded again after saving it, because the IBAN is only protected against being encrypted a second
      * time once the order was loaded from the database.
      */
-    protected function createOrder(string $externalId = '90001', string|null $siblingExternalId = '90002', string $createdAt = 'now'): Order {
+    protected function createOrder(string $externalId = '90001', string|null $siblingExternalId = '90002', string $createdAt = 'now', int $schoolYear = 2026): Order {
         $student = $this->findStudent($externalId);
 
         $order = new Order()
             ->setStudent($student)
+            ->setSchoolYear($schoolYear)
             ->setFirstname($student->getFirstname())
             ->setLastname($student->getLastname())
             ->setBirthday($student->getBirthday())
@@ -223,6 +227,11 @@ abstract class FunctionalTestCase extends WebTestCase {
                     ->setBirthday($sibling->getBirthday())
             );
         }
+
+        // The portal calculates ticket and fare level only for the school year parents order for. For other school years
+        // the school chooses them, and the calculated values stand in for that choice.
+        self::getContainer()->get(TicketManager::class)->assignTicket($order);
+        self::getContainer()->get(FareLevelSetter::class)->setFareLevel($order);
 
         $order->setCreatedAt(new DateTime($createdAt));
         $order->setCreatedBy('eltern@example.com');

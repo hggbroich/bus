@@ -11,6 +11,7 @@ use App\Repository\OrderRepositoryInterface;
 use App\Repository\UserRepositoryInterface;
 use App\Security\Voter\OrderVoter;
 use App\Settings\OrderSettings;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Authorization\AccessDecisionManagerInterface;
@@ -24,9 +25,20 @@ readonly class ContinueOrderMessageHandler {
         private AccessDecisionManagerInterface $accessDecisionManager,
         private OrderSettings $orderSettings,
         private OrderFiller $orderFiller,
+        private LoggerInterface $logger
     ) { }
 
     public function __invoke(ContinueOrderMessage $message): void {
+        // Ticket and fare level are calculated with the current settings, which must therefore belong to the school year
+        // of the new order.
+        if($this->orderSettings->schoolYear !== $message->schoolYear) {
+            $this->logger->warning('Order {order} is not continued, as the settings no longer belong to the school year {schoolYear}.', [
+                'order' => $message->orderId,
+                'schoolYear' => $message->schoolYear
+            ]);
+            return;
+        }
+
         $oldOrder = $this->orderRepository->findOneById($message->orderId);
 
         if($oldOrder === null) { // Old order was (somehow) removed
@@ -37,11 +49,11 @@ readonly class ContinueOrderMessageHandler {
             return;
         }
 
-        $existingOrder = $this->orderRepository->findForStudentInRange(
-            $oldOrder->getStudent(),
-            $this->orderSettings->windowStart,
-            $this->orderSettings->windowEnd
-        );
+        if($oldOrder->getSchoolYear() !== $message->schoolYear - 1) { // The school year was corrected after the continuation started
+            return;
+        }
+
+        $existingOrder = $this->orderRepository->findForStudentInSchoolYear($oldOrder->getStudent(), $message->schoolYear);
 
         if($existingOrder !== null) { // A new order already exists
             return;
@@ -64,6 +76,7 @@ readonly class ContinueOrderMessageHandler {
 
         $newOrder = new Order();
         $newOrder->setStudent($oldOrder->getStudent());
+        $newOrder->setSchoolYear($message->schoolYear);
         $this->orderFiller->copyProfileToOrder($newOrder, $oldOrder->getStudent());
         $this->addSiblingsListingStudent($newOrder, $user);
         $this->orderFiller->applyFromOtherOrder($newOrder, $oldOrder);
@@ -84,11 +97,7 @@ readonly class ContinueOrderMessageHandler {
                 continue;
             }
 
-            $siblingOrder = $this->orderRepository->findForStudentInRange(
-                $sibling->getStudentAtSchool(),
-                $this->orderSettings->windowStart,
-                $this->orderSettings->windowEnd
-            );
+            $siblingOrder = $this->orderRepository->findForStudentInSchoolYear($sibling->getStudentAtSchool(), $message->schoolYear);
 
             if($siblingOrder === null && ($this->isIgnored($sibling->getStudentAtSchool(), $message) || $this->accessDecisionManager->decide($token, [ OrderVoter::PLACE ], $sibling->getStudentAtSchool()) !== true)) {
                 $toDelete[] = $sibling;
@@ -109,7 +118,7 @@ readonly class ContinueOrderMessageHandler {
      */
     private function addSiblingsListingStudent(Order $newOrder, User $user): void {
         foreach($user->getAssociatedStudents() as $sibling) {
-            $siblingOrder = $this->orderRepository->findForStudentInRange($sibling, $this->orderSettings->windowStart, $this->orderSettings->windowEnd);
+            $siblingOrder = $this->orderRepository->findForStudentInSchoolYear($sibling, $newOrder->getSchoolYear());
 
             if($siblingOrder === null || !$siblingOrder->getSiblings()->exists(fn(int $key, StudentSibling $listed): bool => $listed->refersTo($newOrder->getStudent()))) {
                 continue;

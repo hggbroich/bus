@@ -5,6 +5,7 @@ namespace App\Doctrine;
 use App\Entity\Order;
 use App\Entity\StudentSibling;
 use App\FareLevel\FareLevelSetter;
+use App\Settings\OrderSettings;
 use App\Ticket\TicketManager;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
 use Doctrine\ORM\Event\OnFlushEventArgs;
@@ -13,18 +14,20 @@ use Doctrine\ORM\UnitOfWork;
 
 /**
  * Ticket and fare level stay as ordered. They are assigned again only if data they depend on changes: the student, the
- * first name, the birthday, the city or the siblings. The first name orders siblings born on the same day. Otherwise
- * changed settings, such as the effective date of the next school year, would change running orders, for example when
- * only the account of an order changes.
+ * first name, the birthday, the city, the siblings or the school year. The first name orders siblings born on the same
+ * day. Otherwise changed settings, such as the effective date of the next school year, would change running orders, for
+ * example when only the account of an order changes. The settings belong to the school year parents order for, so
+ * orders of other school years are never assigned anew. The school chooses their ticket and fare level.
  */
 #[AsDoctrineListener(event: Events::onFlush)]
 readonly class OrderPlacedEventSubscriber {
 
-    private const array TicketAndFareLevelFields = [ 'student', 'firstname', 'birthday', 'city' ];
+    private const array TicketAndFareLevelFields = [ 'student', 'firstname', 'birthday', 'city', 'schoolYear' ];
 
     public function __construct(
         private TicketManager $ticketManager,
-        private FareLevelSetter $fareLevelSetter
+        private FareLevelSetter $fareLevelSetter,
+        private OrderSettings $orderSettings
     ) {
 
     }
@@ -53,7 +56,7 @@ readonly class OrderPlacedEventSubscriber {
                 default => null
             };
 
-            if($order !== null && !$uow->isScheduledForDelete($order)) {
+            if($order !== null && !$uow->isScheduledForDelete($order) && $order->getSchoolYear() === $this->orderSettings->schoolYear) {
                 $orders[spl_object_id($order)] = $order;
             }
         }

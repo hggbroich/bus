@@ -85,6 +85,35 @@ class CheckOrdersTest extends FunctionalTestCase {
         $this->assertSame($isReported, in_array('orders.checks.foreign_siblings.message', $messages));
     }
 
+    /**
+     * Each sibling at the school needs an order for the same school year, as only siblings with a ticket count.
+     */
+    public function testOrderOfSiblingForOtherSchoolYearIsReportedAsMissing(): void {
+        $this->setCheckWindow();
+        $erik = $this->createOrder('90001', '90002')->getId();
+        $this->createOrder('90002', '90001', schoolYear: 2025);
+
+        $violations = self::getContainer()->get(OrderChecker::class)->check($this->em()->find(Order::class, $erik), markOrdersIncorrect: false)->violations;
+
+        $this->assertContains('orders.checks.siblings_incomplete.message', array_map(fn(Violation $violation) => $violation->messageKey, $violations));
+    }
+
+    /**
+     * Only the order of a sibling for the same school year is compared, as the other one may list other siblings.
+     */
+    public function testOrderOfSiblingForOtherSchoolYearIsNotCompared(): void {
+        $this->setCheckWindow();
+        $erik = $this->createOrder('90001', '90002')->getId();
+        $this->createOrder('90002', null, schoolYear: 2025);
+        $this->addForeignSibling($erik, '2010-05-06', '990002');
+
+        $violations = self::getContainer()->get(OrderChecker::class)->check($this->em()->find(Order::class, $erik), markOrdersIncorrect: false)->violations;
+
+        $messages = array_map(fn(Violation $violation) => $violation->messageKey, $violations);
+        $this->assertNotContains('orders.checks.foreign_siblings.message', $messages);
+        $this->assertNotContains('orders.checks.self_included.message', $messages);
+    }
+
     public function testOtherSchoolThanPublicGymnasiumIsReported(): void {
         $this->setCheckWindow();
         $id = $this->createOrder()->getId();
