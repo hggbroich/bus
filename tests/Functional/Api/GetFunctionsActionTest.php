@@ -4,11 +4,14 @@ namespace App\Tests\Functional\Api;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 
-class GetFunctionsActionTest extends WriteApiTestCase {
+class GetFunctionsActionTest extends CreateApiTestCase {
 
     private const array Requests = [
         'changeOrders' => [ 'PATCH', '/api/orders/0' ],
-        'changeStudents' => [ 'PATCH', '/api/students/by-external-id/0' ]
+        'changeStudents' => [ 'PATCH', '/api/students/by-external-id/0' ],
+        'createStudents' => [ 'POST', '/api/students' ],
+        'deleteStudents' => [ 'DELETE', '/api/students/by-external-id/0' ],
+        'createFareLevels' => [ 'POST', '/api/fare-levels' ]
     ];
 
     /**
@@ -17,7 +20,7 @@ class GetFunctionsActionTest extends WriteApiTestCase {
     public function testFunctionsAreNamed(): void {
         $this->assertSame([
             'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
-            'changeStudents'
+            'changeStudents', 'clearStudentEmail', 'createStudents', 'deleteStudents', 'createFareLevels'
         ], array_keys($this->requestApi('/api/functions')));
     }
 
@@ -30,7 +33,11 @@ class GetFunctionsActionTest extends WriteApiTestCase {
         ] ];
         yield 'to write' => [ self::WRITE_TOKEN, [
             'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
-            'changeStudents'
+            'changeStudents', 'clearStudentEmail'
+        ] ];
+        yield 'to create and delete' => [ self::CREATE_TOKEN, [
+            'readSchoolYear', 'readSingleRecords', 'readProducts', 'readOrderSettings', 'readOrderCheck', 'changeOrders',
+            'changeStudents', 'clearStudentEmail', 'createStudents', 'deleteStudents', 'createFareLevels'
         ] ];
     }
 

@@ -41,7 +41,10 @@ class Student implements Stringable {
     #[Assert\Length(max: 255)]
     private string $lastname;
 
-    #[ORM\Column(type: Types::STRING, unique: true)]
+    /**
+     * New students often get their address later. Until then, parents find them by the ID of the school only.
+     */
+    #[ORM\Column(type: Types::STRING, unique: true, nullable: true)]
     #[Assert\NotBlank(allowNull: true)]
     #[Assert\Email]
     #[Assert\Length(max: 255)]

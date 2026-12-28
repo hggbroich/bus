@@ -2,6 +2,7 @@
 
 namespace App\Api;
 
+use App\ApiResource\StudentCreation;
 use App\ApiResource\StudentUpdate;
 use App\Entity\Gender;
 use App\Entity\PaymentInterval;
@@ -26,9 +27,9 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
  */
 readonly class StudentChanger {
 
-    private const array TextFields = [ 'status', 'firstname', 'lastname', 'email', 'street', 'city' ];
+    private const array TextFields = [ 'status', 'firstname', 'lastname', 'street', 'city' ];
 
-    private const array OptionalTextFields = [ 'grade', 'busCompanyCustomerId' ];
+    private const array OptionalTextFields = [ 'email', 'grade', 'busCompanyCustomerId' ];
 
     private const array DateFields = [ 'birthday', 'entranceDate', 'leaveDate' ];
 
@@ -53,7 +54,7 @@ readonly class StudentChanger {
 
     }
 
-    public function apply(StudentUpdate $update, Student $student): ConstraintViolationListInterface {
+    public function apply(StudentUpdate|StudentCreation $update, Student $student): ConstraintViolationListInterface {
         $violations = new ConstraintViolationList();
         $changed = [ ];
         $city = $student->getCity();
@@ -188,6 +189,10 @@ readonly class StudentChanger {
      * database compares the address, so it also finds one that differs only in case.
      */
     private function isEmailFree(Student $student): bool {
+        if($student->getEmail() === null) {
+            return true;
+        }
+
         $other = $this->studentRepository->findOneByEmail($student->getEmail());
 
         return $other === null || $other === $student;

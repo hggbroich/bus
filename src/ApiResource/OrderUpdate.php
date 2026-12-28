@@ -7,16 +7,14 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Patch;
 use App\Api\State\OrderUpdateProcessor;
 use App\Api\State\OrderUpdateProvider;
+use App\Api\StrictInput;
 use App\Security\Voter\ApiWriteVoter;
 use Symfony\Component\Serializer\Attribute\Ignore;
-use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
-use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * Changes of an order through the API. Only fields sent change, so the fields of the order have no default and stay
- * unset when missing. Fields the API does not know are reported like faulty ones, so the school never takes an ignored
- * field for a saved one.
+ * unset when missing.
  */
 #[ApiResource(
     shortName: 'Order',
@@ -27,10 +25,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             security: "is_granted('" . ApiWriteVoter::WRITE . "')",
             securityMessage: 'Dieses Token darf nicht schreiben.',
             collectDenormalizationErrors: true,
-            denormalizationContext: [
-                AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false,
-                DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS => true
-            ],
+            denormalizationContext: StrictInput::Context,
             provider: OrderUpdateProvider::class,
             processor: OrderUpdateProcessor::class
         )

@@ -16,6 +16,7 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 class ApiWriteVoter extends Voter {
 
     public const string WRITE = 'API_WRITE';
+    public const string CREATE_AND_DELETE = 'API_CREATE_AND_DELETE';
 
     public function __construct(
         private readonly RequestStack $requestStack
@@ -25,13 +26,15 @@ class ApiWriteVoter extends Voter {
 
     #[Override]
     protected function supports(string $attribute, mixed $subject): bool {
-        return $attribute === self::WRITE;
+        return in_array($attribute, [ self::WRITE, self::CREATE_AND_DELETE ], true);
     }
 
     #[Override]
     protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, Vote|null $vote = null): bool {
         $accessToken = $this->requestStack->getMainRequest()?->attributes->get(ApiAccessTokenHandler::REQUEST_ATTRIBUTE);
 
-        return $accessToken instanceof ApiAccessToken && $accessToken->canWrite();
+        return $accessToken instanceof ApiAccessToken
+            && $accessToken->canWrite()
+            && ($attribute !== self::CREATE_AND_DELETE || $accessToken->canCreateAndDelete());
     }
 }

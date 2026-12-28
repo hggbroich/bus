@@ -35,6 +35,9 @@ class ApiAccessTokenCrudController extends AbstractCrudController
             AssociationField::new('user', 'Benutzer'),
             TextField::new('description', 'Beschreibung'),
             BooleanField::new('canWrite', 'Darf schreiben')
+                ->renderAsSwitch(false),
+            BooleanField::new('canCreateAndDelete', 'Darf anlegen und löschen')
+                ->setHelp('Gilt nur zusammen mit „Darf schreiben“.')
                 ->renderAsSwitch(false)
         ];
     }

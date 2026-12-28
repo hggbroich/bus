@@ -35,6 +35,16 @@ class ImportStudentsTest extends FunctionalTestCase {
         self::assertSelectorTextContains('body', 'Mustermann, Erik; Mustermann, <em>Lena</em>');
     }
 
+    /**
+     * New students often have no address yet. They must not stop the import of all others.
+     */
+    public function testStudentWithoutEmailIsImported(): void {
+        $this->import([ '90004', 'Ida', 'Muster', '05A', '', 'Lindenweg', '7', '52146', 'Würselen', '01.08.2026', '', '2', '01.02.2016', 'w' ]);
+
+        $this->em()->clear();
+        $this->assertNull($this->findStudent('90004')->getEmail());
+    }
+
     private function createStudentWithoutOrder(): void {
         $student = new Student()
             ->setExternalId('90003')
